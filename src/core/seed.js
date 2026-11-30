@@ -41,6 +41,7 @@ function rnd(seed) { let x = seed; return () => { x = (x * 16807) % 2147483647; 
 export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
   const tenantId = `loja_demo_${uid().slice(0, 6)}`;
   const t = tenantId; const hoje = localDate(); const r = rnd(42);
+  const t0 = Date.now(); const marca = (fase) => { if (process.env.VERCEL) console.log(`[seedDemo ${t}] ${fase}: ${Date.now() - t0} ms`); };
   await db().put('tenants', { id: t, tenant_id: t, name: nome, iflores_store_id: null, demo: true, status: 'active',
     plano: { agentes: Object.fromEntries(AGENT_KEYS.map((k) => [k, k !== 'flora'])), modelo: 'combo_validacao' },
     iflores: { base_url: '', token: '', connected: false },
@@ -89,6 +90,7 @@ export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
 
   for (const [coll, docs] of Object.entries(lote)) await db().putMany(coll, docs);
 
+  marca('catálogo e 70 dias');
   // campanhas: soma 60/dia = teto; a de rosas vende muito bem; uma anuncia produto esgotado
   const camp = async (plataforma, nome, orcamento, produtos, [gasto, imp, cliques, compras, receita], extra = {}) => await db().put('campaigns', { id: uid('cmp_'), tenant_id: t, plataforma, nome, status: 'ativa', orcamento_diario: orcamento, produto_ids: produtos.map(pid), metricas: { gasto, impressoes: imp, cliques, ctr: round2((cliques / imp) * 100), compras, receita, roas: gasto ? receita / gasto : 0 }, ...extra });
   await camp('meta', 'Rosas — Conversão', 25, ['encanto', 'box'], [168, 9800, 214, 9, 1739]);
@@ -96,6 +98,7 @@ export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
   await camp('meta', 'Lírios — Conversão', 10, ['lirios'], [64, 3900, 61, 1, 159.9]);
   await camp('google', 'Pesquisa — Cesta de café', 10, ['cesta'], [71, 1800, 66, 2, 479.8], { tipo: 'pesquisa' });
 
+  marca('campanhas');
   // clientes e conversas
   const ano = addDays(hoje, -365 + 5);
   await salvarContato(t, { contato: '5511988887777', nome: 'Renata Alves', optin_marketing: true, ocasiao: 'aniversário da mãe', data_ocasiao: ano, ultima_compra: ano, tags: ['mães'] }, { origem: 'iflores', sincronizar: false });
@@ -109,6 +112,7 @@ export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
   await m('cliente', 'O primeiro', 181);
   await m('flora', 'Ótima escolha! Buquê Primavera por R$ 129,90.\n\nQuer incluir algum complemento?\n• Cartão personalizado: R$ 9,90\n• Chocolates Ferrero Rocher (8 un.): R$ 39,90\n• Pelúcia Urso 25 cm: R$ 59,90\n(ou responda "não")', 180);
 
+  marca('conversa');
   for (const [tema, total, ex] of [['entrega', 14, 'Vocês entregam hoje ainda?'], ['frete', 9, 'Quanto fica o frete para Pinheiros?'], ['pagamento', 6, 'Aceita Pix?'], ['horário da loja', 4, 'Até que horas vocês abrem no sábado?'], ['troca e garantia', 3, 'Quanto tempo as rosas duram?']]) {
     await db().put('perguntas', { id: `${t}:${tema}`, tenant_id: t, tema, total, exemplos: [ex] });
   }
@@ -121,8 +125,10 @@ export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
     await db().put('orders', { id: uid('ped_'), tenant_id: t, numero: 1201 + i, contato: tel, canal: 'whatsapp', comprador: nomeC, itens: [{ produto_id: pid(k), nome: p.nome, preco: p.preco, qtd: 1 }], modalidade: 'entrega', data, janela: '12h-15h', bairro: 'Moema', frete: 15, subtotal: p.preco, total: p.preco + 15, status: st, pagamento: { status: st === 'aguardando_pagamento' ? 'pendente' : 'confirmado', link: `https://pagar.iflores.app.br/p/demo${1201 + i}` }, origem: 'site', created_at: criado, ...(st === 'entregue' ? { entregue_em: new Date(Date.now() - 22 * 3600e3).toISOString() } : {}) });
     await salvarContato(t, { contato: tel, nome: nomeC, optin_marketing: i % 2 === 0 }, { origem: 'iflores', sincronizar: false });
   }
+  marca('pedidos');
   // cliente que autorizou marketing e não compra há 4 meses
   await salvarContato(t, { contato: '5511986667777', nome: 'Marcos Tavares', optin_marketing: true, ultima_compra: addDays(hoje, -120), tags: ['corporativo'] }, { origem: 'iflores', sincronizar: false });
   for (const c of await db().list('customers', t)) { if (!c.etapa) await recalcular(t, c.contato); }
+  marca('clientes recalculados');
   return t;
 }
