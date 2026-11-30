@@ -16,7 +16,7 @@ create table if not exists public.docs (
 );
 
 create index if not exists docs_tenant_coll_idx on public.docs (tenant_id, coll);
-create index if not exists docs_coll_data_gin on public.docs using gin (data);
+-- (índice GIN em data removido na 0003: não era usado)
 
 -- Lojas (tenants) ficam na mesma tabela: coll = 'tenants', tenant_id = id da própria loja.
 
