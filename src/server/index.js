@@ -50,7 +50,9 @@ export function createApp({ store } = {}) {
   app.post('/api/cron/rotinas', wrap(async (req, res) => {
     const esperado = process.env.CRON_SECRET;
     if (!esperado || req.get('authorization') !== `Bearer ${esperado}`) return res.status(401).json({ error: 'Não autorizado' });
-    const ids = (await db().list('tenants', null, (x) => x.status === 'active')).map((t) => t.id);
+    // Lojas de demonstração só rodam rotinas nas primeiras 6 horas: depois disso ninguém está olhando e elas só gastam banco.
+    const limiteDemo = Date.now() - 6 * 3600e3;
+    const ids = (await db().list('tenants', null, (x) => x.status === 'active' && !(x.demo && Date.parse(x.created_at || 0) < limiteDemo))).map((t) => t.id);
     const erros = await porLoja(ids, (id) => comLoja(id, () => rotinas(id)));
     res.json({ lojas: ids.length, erros });
   }));
@@ -142,7 +144,9 @@ export function createApp({ store } = {}) {
 
 export function iniciarAgendador(ms = Number(process.env.SCHEDULER_INTERVAL || 60) * 1000) {
   const tick = async () => {
-    const ids = (await db().list('tenants', null, (x) => x.status === 'active')).map((t) => t.id);
+    // Lojas de demonstração só rodam rotinas nas primeiras 6 horas: depois disso ninguém está olhando e elas só gastam banco.
+    const limiteDemo = Date.now() - 6 * 3600e3;
+    const ids = (await db().list('tenants', null, (x) => x.status === 'active' && !(x.demo && Date.parse(x.created_at || 0) < limiteDemo))).map((t) => t.id);
     const erros = await porLoja(ids, (id) => comLoja(id, () => rotinas(id)));
     for (const e of erros) console.error(`[rotinas] loja ${e.id}: ${e.erro}`);
   };

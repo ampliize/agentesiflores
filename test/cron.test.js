@@ -7,10 +7,11 @@ import { createApp } from '../src/server/index.js';
 
 process.env.CRON_SECRET = 'segredo-de-teste';
 delete process.env.ANTHROPIC_API_KEY;
-let server; let base;
+let server; let base; let store;
 
 before(async () => {
-  server = createApp({ store: createMemoryStore() }).listen(0);
+  store = createMemoryStore();
+  server = createApp({ store }).listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
   await seedDemo('Loja cron');
 });
@@ -25,4 +26,13 @@ test('cron de rotinas recusa quem não tem o segredo e roda para as lojas com el
   assert.equal(ok.status, 200);
   const body = await ok.json();
   assert.ok(body.lojas >= 1);
+});
+
+test('lojas de demonstração antigas ficam fora das rotinas', async () => {
+  const antes = await (await fetch(`${base}/api/cron/rotinas`, { method: 'POST', headers: { authorization: 'Bearer segredo-de-teste' } })).json();
+  const t = await store.get('tenants', (await store.list('tenants', null))[0].id);
+  await store.del('tenants', t.id);
+  await store.put('tenants', { ...t, created_at: new Date(Date.now() - 7 * 3600e3).toISOString() });
+  const depois = await (await fetch(`${base}/api/cron/rotinas`, { method: 'POST', headers: { authorization: 'Bearer segredo-de-teste' } })).json();
+  assert.equal(depois.lojas, antes.lojas - 1);
 });
