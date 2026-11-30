@@ -95,6 +95,7 @@ function ligarDemo() {
   b.onclick = async () => {
     b.disabled = true; b.textContent = 'Preparando a loja…';
     const r = await fetch('/api/v1/demo', { method: 'POST' }).then((x) => x.json()).catch(() => ({}));
+    if (r.error === 'Demonstração desativada') { b.remove(); toast('Abra o painel pelo link da sua loja na iFlores.'); return; }
     if (!r.token) { b.disabled = false; b.textContent = 'Tentar de novo'; toast('Não foi possível abrir a demonstração agora.'); return; }
     try { sessionStorage.setItem('eq_token', r.token); } catch { /* segue */ }
     TOKEN = r.token; await iniciar();
