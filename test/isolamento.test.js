@@ -101,3 +101,17 @@ test('eventos repetidos da iFlores são processados uma única vez por loja', as
   const cruzado = await api(A, 'POST', '/eventos', { id: 'evt-x', type: 'payment.confirmed', data: { order_id: oB.id } });
   assert.equal(cruzado.status, 404);
 });
+
+test('gravação e leitura em lote (getMany/putMany) respeitam o isolamento', async () => {
+  const produtoB = await primeiro(db().list('products', B));
+  await comLoja(A, async () => {
+    await assert.rejects(async () => db().getMany('products', [produtoB.id]), IsolationError);
+    await assert.rejects(async () => db().putMany('products', [{ ...produtoB, nome: 'invadido' }]), IsolationError);
+    await assert.rejects(async () => db().putMany('products', [{ ...produtoB, tenant_id: A, nome: 'sequestrado' }]), IsolationError);
+    await assert.rejects(async () => db().putMany('products', [{ id: `${A}:sem-loja`, nome: 'x' }]), IsolationError);
+    const salvos = await db().putMany('products', [{ id: `${A}:lote1`, tenant_id: A, nome: 'Lote 1', preco: 10 }, { id: `${A}:lote1`, tenant_id: A, nome: 'Lote 1b', preco: 11 }]);
+    assert.equal(salvos.length, 1);
+    assert.equal((await db().getMany('products', [`${A}:lote1`])).get(`${A}:lote1`).nome, 'Lote 1b');
+  });
+  assert.equal((await db().get('products', produtoB.id)).nome, produtoB.nome);
+});

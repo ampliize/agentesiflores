@@ -48,12 +48,13 @@ export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
     webhook: { url: '', enabled: false } });
 
   const iid = (k) => `${t}:${k}`; const pid = (k) => `${t}:${k}`;
-  for (const [k, nomeI, un, custo, tipo, perda, estoque, multiplo] of INSUMOS) await db().put('insumos', { id: iid(k), tenant_id: t, nome: nomeI, unidade: un, custo, tipo, perda_pct: perda, estoque, multiplo });
+  await db().putMany('insumos', INSUMOS.map(([k, nomeI, un, custo, tipo, perda, estoque, multiplo]) => ({ id: iid(k), tenant_id: t, nome: nomeI, unidade: un, custo, tipo, perda_pct: perda, estoque, multiplo })));
+  const lote = { products: [], photos: [], dias: [] };
   for (const p of P) {
-    await db().put('products', { id: pid(p.id), tenant_id: t, nome: p.nome, preco: p.preco, categoria: p.categoria, descricao: p.descricao, tags: p.tags || [], tipo: p.tipo || 'produto', ativo: true, destaque: ['primavera', 'orquidea'].includes(p.id),
+    lote.products.push({ id: pid(p.id), tenant_id: t, nome: p.nome, preco: p.preco, categoria: p.categoria, descricao: p.descricao, tags: p.tags || [], tipo: p.tipo || 'produto', ativo: true, destaque: ['primavera', 'orquidea'].includes(p.id),
       estoque: p.estoque ?? null, comemorativo: !!p.comemorativo, composicao: (p.composicao || []).map(([i, q]) => ({ insumo_id: iid(i), qtd: q })), composicao_texto: p.composicao_texto, custo_informado: p.custo_informado ?? null });
     const n = p.tipo === 'complemento' ? 1 : p.id === 'campestre' ? 1 : 3;
-    for (let k = 0; k < n; k++) await db().put('photos', { id: uid('foto_'), tenant_id: t, url: demoPhotoUrl(p.estilo, k + 1), produto_id: pid(p.id), legenda: `${p.nome}${k ? ` (${k + 1})` : ''}`, origem: k === 0 ? 'iflores' : 'lojista', demo: true, usos: 0, ultimo_uso: k === 0 && r() > 0.5 ? addDays(hoje, -5) : null });
+    for (let k = 0; k < n; k++) lote.photos.push({ id: uid('foto_'), tenant_id: t, url: demoPhotoUrl(p.estilo, k + 1), produto_id: pid(p.id), legenda: `${p.nome}${k ? ` (${k + 1})` : ''}`, origem: k === 0 ? 'iflores' : 'lojista', demo: true, usos: 0, ultimo_uso: k === 0 && r() > 0.5 ? addDays(hoje, -5) : null });
   }
   await db().put('settings', { ...DEFAULT_SETTINGS, id: t, tenant_id: t, fretes: BAIRROS.map(([bairro, valor]) => ({ bairro, valor, ativo: true })) });
 
@@ -83,8 +84,10 @@ export async function seedDemo(nome = 'Floricultura Jardim Encantado') {
     const buscas = Object.fromEntries(P.filter((p) => p.busca).map((p) => [pid(p.id), Math.round((p.busca / 7) * (0.7 + r() * 0.6))]));
     const home = Math.round(visitas * (0.58 + r() * 0.08)); const categoria = Math.round(visitas * 0.22);
     const visitas_pagina = { home, categoria, produto: Math.max(0, visitas - home - categoria) };
-    await db().put('dias', { id: `${t}:${data}`, tenant_id: t, data, visitas, carrinhos, checkouts, pedidos, faturamento: round2(fat - descontos), descontos, vendas, buscas, visitas_pagina });
+    lote.dias.push({ id: `${t}:${data}`, tenant_id: t, data, visitas, carrinhos, checkouts, pedidos, faturamento: round2(fat - descontos), descontos, vendas, buscas, visitas_pagina });
   }
+
+  for (const [coll, docs] of Object.entries(lote)) await db().putMany(coll, docs);
 
   // campanhas: soma 60/dia = teto; a de rosas vende muito bem; uma anuncia produto esgotado
   const camp = async (plataforma, nome, orcamento, produtos, [gasto, imp, cliques, compras, receita], extra = {}) => await db().put('campaigns', { id: uid('cmp_'), tenant_id: t, plataforma, nome, status: 'ativa', orcamento_diario: orcamento, produto_ids: produtos.map(pid), metricas: { gasto, impressoes: imp, cliques, ctr: round2((cliques / imp) * 100), compras, receita, roas: gasto ? receita / gasto : 0 }, ...extra });

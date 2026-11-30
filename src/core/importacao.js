@@ -19,23 +19,26 @@ function erro(msg) { return Object.assign(new Error(msg), { status: 400 }); }
 /** Produtos, insumos e configurações. Faz upsert; produtos e insumos que não vieram ficam como estão. */
 export async function aplicarCatalogo(tenantId, cat = {}) {
   const r = { produtos: 0, insumos: 0, configuracoes: false };
-  for (const i of cat.insumos || []) {
-    if (i?.id == null || !i.nome) throw erro('Cada insumo precisa de id e nome');
-    const id = idLocal(tenantId, i.id); const atual = await db().get('insumos', id);
-    await db().put('insumos', { ...(atual || {}), id, tenant_id: tenantId, external_id: String(i.id), nome: texto(i.nome), unidade: texto(i.unidade, 'un'),
-      custo: num(i.custo), tipo: texto(i.tipo, 'flor'), perda_pct: num(i.perda_pct, 0), estoque: num(i.estoque), estoque_minimo: num(i.estoque_minimo), multiplo: num(i.multiplo, 1) });
-    r.insumos++;
-  }
-  for (const p of cat.produtos || []) {
-    if (p?.id == null || !p.nome || num(p.preco) == null) throw erro('Cada produto precisa de id, nome e preço');
-    const id = idLocal(tenantId, p.id); const atual = await db().get('products', id);
-    await db().put('products', { ...(atual || {}), id, tenant_id: tenantId, external_id: String(p.id), nome: texto(p.nome), preco: num(p.preco),
+  const insumos = cat.insumos || []; const produtos = cat.produtos || [];
+  for (const i of insumos) if (i?.id == null || !i.nome) throw erro('Cada insumo precisa de id e nome');
+  for (const p of produtos) if (p?.id == null || !p.nome || num(p.preco) == null) throw erro('Cada produto precisa de id, nome e preço');
+  const insAtuais = await db().getMany('insumos', insumos.map((i) => idLocal(tenantId, i.id)));
+  await db().putMany('insumos', insumos.map((i) => {
+    const id = idLocal(tenantId, i.id); const atual = insAtuais.get(id);
+    return { ...(atual || {}), id, tenant_id: tenantId, external_id: String(i.id), nome: texto(i.nome), unidade: texto(i.unidade, 'un'),
+      custo: num(i.custo), tipo: texto(i.tipo, 'flor'), perda_pct: num(i.perda_pct, 0), estoque: num(i.estoque), estoque_minimo: num(i.estoque_minimo), multiplo: num(i.multiplo, 1) };
+  }));
+  r.insumos = insumos.length;
+  const prodAtuais = await db().getMany('products', produtos.map((p) => idLocal(tenantId, p.id)));
+  await db().putMany('products', produtos.map((p) => {
+    const id = idLocal(tenantId, p.id); const atual = prodAtuais.get(id);
+    return { ...(atual || {}), id, tenant_id: tenantId, external_id: String(p.id), nome: texto(p.nome), preco: num(p.preco),
       categoria: texto(p.categoria, atual?.categoria || 'Produtos'), descricao: texto(p.descricao, atual?.descricao || ''), tags: Array.isArray(p.tags) ? p.tags : atual?.tags || [],
       tipo: p.tipo === 'complemento' ? 'complemento' : 'produto', ativo: p.ativo !== false, estoque: num(p.estoque), destaque: !!p.destaque, comemorativo: !!p.comemorativo,
       composicao: (p.composicao || []).filter((c) => c?.insumo_id != null && num(c.qtd) != null).map((c) => ({ insumo_id: idLocal(tenantId, c.insumo_id), qtd: num(c.qtd) })),
-      composicao_texto: texto(p.composicao_texto, atual?.composicao_texto || ''), custo_informado: num(p.custo, atual?.custo_informado ?? null) });
-    r.produtos++;
-  }
+      composicao_texto: texto(p.composicao_texto, atual?.composicao_texto || ''), custo_informado: num(p.custo, atual?.custo_informado ?? null) };
+  }));
+  r.produtos = produtos.length;
   const c = cat.configuracoes;
   if (c && typeof c === 'object') {
     const atual = await getSettings(tenantId);
@@ -54,11 +57,11 @@ export async function aplicarCatalogo(tenantId, cat = {}) {
  */
 export async function aplicarDias(tenantId, dias = []) {
   const mapa = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [idLocal(tenantId, k), num(v, 0)]));
-  let n = 0;
-  for (const d of dias) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d?.data || ''))) throw erro('Cada dia precisa de data no formato AAAA-MM-DD');
+  for (const d of dias) if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d?.data || ''))) throw erro('Cada dia precisa de data no formato AAAA-MM-DD');
+  const atuais = await db().getMany('dias', dias.map((d) => `${tenantId}:${d.data}`));
+  const docs = dias.map((d) => {
     const id = `${tenantId}:${d.data}`;
-    const atual = (await db().get('dias', id)) || { id, tenant_id: tenantId, data: d.data, visitas: 0, carrinhos: 0, checkouts: 0, pedidos: 0, faturamento: 0, vendas: {}, buscas: {}, descontos: 0 };
+    const atual = atuais.get(id) || { id, tenant_id: tenantId, data: d.data, visitas: 0, carrinhos: 0, checkouts: 0, pedidos: 0, faturamento: 0, vendas: {}, buscas: {}, descontos: 0 };
     const doc = { ...atual, tenant_id: tenantId };
     for (const k of ['visitas', 'carrinhos', 'checkouts', 'pedidos']) if (d[k] != null) doc[k] = num(d[k], 0);
     if (d.faturamento != null) doc.faturamento = round2(num(d.faturamento, 0));
@@ -66,9 +69,10 @@ export async function aplicarDias(tenantId, dias = []) {
     if (d.visitas_pagina) doc.visitas_pagina = { home: num(d.visitas_pagina.home, 0), categoria: num(d.visitas_pagina.categoria, 0), produto: num(d.visitas_pagina.produto, 0) };
     if (d.vendas) doc.vendas = mapa(d.vendas);
     if (d.buscas) doc.buscas = mapa(d.buscas);
-    await db().put('dias', doc);
-    n++;
-  }
+    return doc;
+  });
+  await db().putMany('dias', docs);
+  const n = docs.length;
   return n;
 }
 

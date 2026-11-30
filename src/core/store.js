@@ -48,6 +48,26 @@ function guard(raw) {
       return raw.put(coll, doc);
     },
     async del(coll, id) { check(coll, await raw.get(coll, id), 'remoção'); await raw.del(coll, id); },
+    /** Vários documentos por id em uma ida ao banco. Devolve um Map id → documento (só os que existem). */
+    async getMany(coll, ids) {
+      const docs = raw.getMany ? await raw.getMany(coll, ids) : (await Promise.all(ids.map((id) => raw.get(coll, id)))).filter(Boolean);
+      for (const d of docs) check(coll, d, 'leitura');
+      return new Map(docs.map((d) => [d.id, d]));
+    },
+    /** Grava vários documentos de uma vez, com as mesmas verificações de isolamento do put. */
+    async putMany(coll, docs) {
+      const lista = [...new Map(docs.map((d) => [d?.id, d])).values()]; // o mesmo id duas vezes: vale o último
+      if (!lista.length) return [];
+      for (const doc of lista) {
+        if (!doc?.id) throw new Error(`Documento sem id em ${coll}`);
+        if (!doc.tenant_id) throw new IsolationError(`documento ${coll}/${doc.id} sem tenant_id`);
+        check(coll, doc, 'escrita');
+      }
+      const prev = await this.getMany(coll, lista.map((d) => d.id)).catch((e) => { if (e instanceof IsolationError) throw new IsolationError(`${coll}: algum documento já pertence a outra loja`); throw e; });
+      for (const doc of lista) { const p = prev.get(doc.id); if (p && p.tenant_id !== doc.tenant_id) throw new IsolationError(`${coll}/${doc.id} já pertence a outra loja`); }
+      if (!raw.putMany) { const out = []; for (const d of lista) out.push(await raw.put(coll, d)); return out; }
+      return raw.putMany(coll, lista, prev);
+    },
   };
 }
 
@@ -75,6 +95,8 @@ export function createMemoryStore() {
       return clone(saved);
     },
     async del(coll, id) { const d = c(docs, coll).get(id); if (d) { c(docs, coll).delete(id); c(c(idx, coll), d.tenant_id).delete(id); } },
+    async getMany(coll, ids) { return ids.map((id) => c(docs, coll).get(id)).filter(Boolean).map(clone); },
+    async putMany(coll, lista) { const out = []; for (const d of lista) out.push(await this.put(coll, d)); return out; },
   };
 }
 

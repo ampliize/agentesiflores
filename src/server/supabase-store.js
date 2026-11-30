@@ -34,6 +34,22 @@ export function createSupabaseStore({ url = process.env.SUPABASE_URL, key = proc
       ok(await sb.from('docs').upsert({ coll, id: doc.id, tenant_id: doc.tenant_id, data: saved }, { onConflict: 'coll,id' }));
       return saved;
     },
+    async getMany(coll, ids) {
+      const out = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const rows = ok(await sb.from('docs').select('data').eq('coll', coll).in('id', ids.slice(i, i + 200)));
+        for (const r of rows) out.push(r.data);
+      }
+      return out;
+    },
+    async putMany(coll, lista, prev = new Map()) {
+      const agora = new Date().toISOString();
+      const salvos = lista.map((doc) => ({ ...doc, created_at: prev.get(doc.id)?.created_at || doc.created_at || agora, updated_at: agora }));
+      for (let i = 0; i < salvos.length; i += 500) {
+        ok(await sb.from('docs').upsert(salvos.slice(i, i + 500).map((d) => ({ coll, id: d.id, tenant_id: d.tenant_id, data: d })), { onConflict: 'coll,id' }));
+      }
+      return salvos;
+    },
     async del(coll, id) {
       ok(await sb.from('docs').delete().eq('coll', coll).eq('id', id));
     },
