@@ -46,3 +46,10 @@ dialog { position: relative; }
   header { flex-wrap: wrap; height: auto; padding-block: 10px; gap: 10px; }
   .head-btn { font-size: 11px; }
 }
+
+.avaliar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 10px; font-size: 11px; color: var(--muted); }
+.avaliar button { border: 1px solid var(--line); background: #fffcf8; border-radius: 14px; padding: 3px 9px; font-size: 11px; color: var(--ink); }
+.avaliar button:hover { border-color: var(--wine); color: var(--wine); }
+.avaliar .motivo { display: flex; gap: 6px; width: 100%; }
+.avaliar .motivo input { padding: 7px 9px; font-size: 11px; }
+.avaliar .motivo button { white-space: nowrap; }

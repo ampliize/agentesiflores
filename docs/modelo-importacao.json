@@ -1,0 +1,818 @@
+{
+ "_leia": "Modelo de carga de uma loja piloto (POST /api/v1/importar). Troque pelos dados reais da loja; ids são os da iFlores. Datas no formato AAAA-MM-DD. Cada parte é opcional.",
+ "insumos": [
+  {
+   "id": "i1",
+   "nome": "Rosa vermelha",
+   "unidade": "haste",
+   "custo": 3.2,
+   "tipo": "flor",
+   "perda_pct": 12,
+   "estoque": 60,
+   "estoque_minimo": 20,
+   "multiplo": 20
+  },
+  {
+   "id": "i2",
+   "nome": "Eucalipto",
+   "unidade": "galho",
+   "custo": 0.8,
+   "tipo": "folhagem",
+   "perda_pct": 8,
+   "estoque": 80,
+   "multiplo": 10
+  },
+  {
+   "id": "i3",
+   "nome": "Papel kraft",
+   "unidade": "folha",
+   "custo": 1.2,
+   "tipo": "embalagem",
+   "estoque": 120,
+   "multiplo": 50
+  }
+ ],
+ "produtos": [
+  {
+   "id": 101,
+   "nome": "Buquê 12 Rosas Vermelhas",
+   "preco": 189.9,
+   "categoria": "Buquês",
+   "descricao": "Doze rosas vermelhas com eucalipto, em papel kraft.",
+   "tags": [
+    "amor",
+    "aniversario"
+   ],
+   "composicao": [
+    {
+     "insumo_id": "i1",
+     "qtd": 12
+    },
+    {
+     "insumo_id": "i2",
+     "qtd": 6
+    },
+    {
+     "insumo_id": "i3",
+     "qtd": 2
+    }
+   ]
+  },
+  {
+   "id": 102,
+   "nome": "Arranjo Girassóis",
+   "preco": 149.9,
+   "categoria": "Arranjos",
+   "descricao": "Seis girassóis em vaso de vidro.",
+   "custo": 52
+  },
+  {
+   "id": 103,
+   "nome": "Orquídea Branca",
+   "preco": 139.9,
+   "categoria": "Plantas",
+   "descricao": "Orquídea com duas hastes em cachepô.",
+   "custo": 60,
+   "estoque": 8
+  },
+  {
+   "id": 201,
+   "nome": "Cartão personalizado",
+   "preco": 9.9,
+   "categoria": "Complementos",
+   "tipo": "complemento",
+   "custo": 1.5
+  }
+ ],
+ "configuracoes": {
+  "corte_mesmo_dia": "15:00",
+  "capacidade_pedidos_dia": 40,
+  "retirada": {
+   "ativa": true,
+   "endereco": "Rua Exemplo, 100"
+  },
+  "fretes": [
+   {
+    "bairro": "Centro",
+    "valor": 10,
+    "ativo": true
+   },
+   {
+    "bairro": "Jardins",
+    "valor": 15,
+    "ativo": true
+   }
+  ],
+  "destaques_home": [
+   102,
+   103
+  ]
+ },
+ "dias": [
+  {
+   "data": "2026-11-02",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-03",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-04",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-05",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-06",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-07",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-08",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-09",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-10",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-11",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-12",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-13",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-14",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-15",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-16",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-17",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-18",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-19",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-20",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-21",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-22",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-23",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-24",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-25",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-26",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-27",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-28",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  },
+  {
+   "data": "2026-11-29",
+   "visitas": 170,
+   "visitas_pagina": {
+    "home": 100,
+    "categoria": 40,
+    "produto": 30
+   },
+   "carrinhos": 14,
+   "checkouts": 9,
+   "pedidos": 6,
+   "faturamento": 1050.0,
+   "descontos": 0,
+   "vendas": {
+    "101": 3,
+    "102": 2,
+    "103": 1
+   },
+   "buscas": {
+    "101": 20,
+    "102": 15,
+    "103": 25
+   }
+  }
+ ],
+ "clientes": [
+  {
+   "id": "c1",
+   "telefone": "(11) 99999-0000",
+   "nome": "Cliente Exemplo",
+   "email": "",
+   "aceita_marketing": false,
+   "tags": [],
+   "datas": []
+  }
+ ],
+ "pedidos": [
+  {
+   "id": "p1",
+   "numero": 1001,
+   "telefone": "11999990000",
+   "cliente_nome": "Cliente Exemplo",
+   "itens": [
+    {
+     "produto_id": 101,
+     "nome": "Buquê 12 Rosas Vermelhas",
+     "preco": 189.9,
+     "qtd": 1
+    }
+   ],
+   "total": 199.9,
+   "status": "entregue",
+   "pago": true,
+   "data_entrega": "2026-11-28",
+   "modalidade": "entrega",
+   "criado_em": "2026-11-27T14:00:00Z"
+  }
+ ]
+}

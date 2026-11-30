@@ -137,7 +137,23 @@ async function painelAlex(out) {
     const box = $('#msgs-alex');
     const eu = document.createElement('div'); eu.className = 'bubble reply'; eu.textContent = texto; box.append(eu);
     const ele = document.createElement('div'); ele.className = 'bubble'; ele.textContent = '…'; box.append(ele);
-    try { const r = await api('/agentes/alex/conversar', { method: 'POST', body: { texto } }); ele.textContent = r.texto; } catch (e) { ele.textContent = e.message; }
+    try {
+      const r = await api('/agentes/alex/conversar', { method: 'POST', body: { texto } }); ele.textContent = r.texto;
+      const nota = document.createElement('div'); nota.className = 'avaliar';
+      nota.innerHTML = '<span>Essa resposta ajudou?</span><button type="button" data-util="1">👍 Ajudou</button><button type="button" data-util="0">👎 Não ajudou</button>';
+      const enviarNota = async (util, comentario = '') => {
+        await api('/feedback', { method: 'POST', body: { agente: 'alex', pergunta: texto, resposta: r.texto, util, comentario } }).catch(() => {});
+        nota.innerHTML = `<span>${util ? 'Obrigado! Vamos manter assim.' : 'Obrigado, isso nos ajuda a melhorar o Alex.'}</span>`;
+      };
+      nota.onclick = (ev) => {
+        const b = ev.target.closest('[data-util]'); if (!b) return;
+        if (b.dataset.util === '1') { enviarNota(true); return; }
+        nota.innerHTML = '<form class="motivo"><input aria-label="O que faltou ou estava errado" placeholder="O que faltou ou estava errado? (opcional)" maxlength="500"><button>Enviar</button></form>';
+        const f = nota.querySelector('form'); f.querySelector('input').focus();
+        f.onsubmit = (e) => { e.preventDefault(); enviarNota(false, f.querySelector('input').value.trim()); };
+      };
+      box.append(nota);
+    } catch (e) { ele.textContent = e.message; }
     ele.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   $('#chat-alex').onsubmit = (e) => { e.preventDefault(); const t = $('#msg-alex').value.trim(); if (t) { $('#msg-alex').value = ''; enviar(t); } };

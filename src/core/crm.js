@@ -24,6 +24,8 @@ export function normTel(s) {
   return d || String(s ?? '');
 }
 const idContato = (t, tel) => `${t}:${normTel(tel)}`;
+/** Id local de um registro vindo da iFlores, sempre dentro da loja. */
+export const idLocal = (tenantId, externo) => `${tenantId}:ifl:${externo}`;
 
 export function getContato(tenantId, tel) { return db().get('customers', idContato(tenantId, tel)); }
 
@@ -123,7 +125,7 @@ export async function aplicarPedidoIflores(tenantId, o) {
   if (!o?.id) return null;
   const id = `${tenantId}:ifl:${o.id}`;
   const atual = (await db().get('orders', id)) || (await db().list('orders', tenantId, (x) => x.external_id === o.id))[0];
-  const doc = { ...(atual || { id, tenant_id: tenantId, origem: o.origem || 'iflores', created_at: o.criado_em || now() }), external_id: o.id, numero: o.numero ?? atual?.numero, contato: normTel(o.telefone || o.contato), comprador: o.cliente_nome || atual?.comprador, itens: o.itens || atual?.itens || [], total: o.total ?? atual?.total, data: o.data_entrega || atual?.data, modalidade: o.modalidade || atual?.modalidade, status: o.status || atual?.status, pagamento: { ...(atual?.pagamento || {}), status: o.pago ? 'confirmado' : atual?.pagamento?.status || 'pendente', link: o.link_pagamento || atual?.pagamento?.link } };
+  const doc = { ...(atual || { id, tenant_id: tenantId, origem: o.origem || 'iflores', created_at: o.criado_em || now() }), external_id: o.id, numero: o.numero ?? atual?.numero, contato: normTel(o.telefone || o.contato), comprador: o.cliente_nome || atual?.comprador, itens: o.itens ? o.itens.map((i) => ({ ...i, produto_id: i.produto_id != null ? idLocal(tenantId, i.produto_id) : i.produto_id })) : atual?.itens || [], total: o.total ?? atual?.total, data: o.data_entrega || atual?.data, modalidade: o.modalidade || atual?.modalidade, status: o.status || atual?.status, pagamento: { ...(atual?.pagamento || {}), status: o.pago ? 'confirmado' : atual?.pagamento?.status || 'pendente', link: o.link_pagamento || atual?.pagamento?.link } };
   const salvo = await db().put('orders', doc);
   if (atual && atual.pagamento?.status !== 'confirmado' && doc.pagamento.status === 'confirmado') publish(tenantId, 'pedido.pago', { order_id: salvo.id });
   if (atual && atual.status !== doc.status) publish(tenantId, 'pedido.status', { order_id: salvo.id, status: doc.status });

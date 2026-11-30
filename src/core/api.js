@@ -20,6 +20,8 @@ import { executar } from './agents/alex-actions.js';
 import { aiEnabled, MODEL } from './llm.js';
 import { localDate, round2, now } from './util.js';
 import { rotinas } from './index.js';
+import { importar, sincronizarCatalogo } from './importacao.js';
+import { IFloresClient } from './integrations/iflores.js';
 
 export class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const nf = (m = 'Não encontrado') => new HttpError(404, m);
@@ -272,10 +274,36 @@ on('PUT', '/integracoes/:nome', async ({ t, p, b }) => {
   const limpo = Object.fromEntries(Object.entries(b || {}).filter(([, v]) => !String(v).includes('••••')));
   const upd = nome === 'iflores' ? { ...tn, iflores: { ...tn.iflores, ...limpo, connected: !!(limpo.base_url && (limpo.token || tn.iflores?.token)) } } : { ...tn, integrations: { ...tn.integrations, [nome]: { ...tn.integrations[nome], ...limpo, connected: true } } };
   if (tn.demo) return { ok: false, mensagem: 'Na demonstração as integrações não conectam de verdade. Na loja instalada, este passo valida o acesso na hora.', tenant: publicTenant(tn) };
+  if (nome === 'iflores' && upd.iflores.connected) {
+    // testa o acesso antes de marcar como conectada e já traz os dados da loja
+    const cli = new IFloresClient(upd);
+    try { await cli.ping(); } catch (e) {
+      return { ok: false, mensagem: `Não consegui acessar a iFlores com esse endereço e token (${e.message}). Confira os dados e tente de novo.`, tenant: publicTenant(tn) };
+    }
+    await db().put('tenants', upd);
+    log(t, 'alex', 'Integração iflores configurada', { type: 'integracao' });
+    const primeira = {};
+    primeira.catalogo = await sincronizarCatalogo(t, cli).catch((e) => ({ erro: e.message }));
+    primeira.numeros = await alex.importarAnalytics(t).catch((e) => ({ erro: e.message }));
+    primeira.crm = await crm.sincronizar(t).catch((e) => ({ erro: e.message }));
+    return { ok: true, tenant: publicTenant(upd), primeira_carga: primeira };
+  }
   await db().put('tenants', upd);
   log(t, 'alex', `Integração ${nome} configurada`, { type: 'integracao' });
   return { ok: true, tenant: publicTenant(upd) };
 });
+
+// avaliação das respostas dos agentes (testes com lojistas reais)
+on('POST', '/feedback', async ({ t, b }) => {
+  if (!b || typeof b.util !== 'boolean') throw new HttpError(400, 'Informe util: true ou false');
+  const corta = (v, n) => String(v ?? '').slice(0, n);
+  return db().put('feedback', { id: `fb_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, tenant_id: t, agente: AGENT_KEYS.includes(b.agente) ? b.agente : 'alex',
+    pergunta: corta(b.pergunta, 1000), resposta: corta(b.resposta, 4000), util: b.util, comentario: corta(b.comentario, 1000), em: now() });
+});
+on('GET', '/feedback', async ({ t }) => (await db().list('feedback', t)).sort((x, y) => (x.em < y.em ? 1 : -1)).slice(0, 200));
+
+// carga de dados de uma loja piloto (catálogo, números por dia, clientes e pedidos), no formato da API da iFlores
+on('POST', '/importar', ({ t, b }) => importar(t, b));
 
 export async function handle({ method, path, query = {}, body = null, tenantId }) {
   for (const [m, re, fn] of routes) {

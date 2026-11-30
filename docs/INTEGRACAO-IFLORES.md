@@ -86,11 +86,46 @@ Formatos:
 - **cliente**: `{ id, telefone, nome, email, aceita_marketing, tags[], datas[{ tipo, data }] }`
 - **pedido**: `{ id, numero, telefone, cliente_nome, itens[{ produto_id, nome, preco, qtd }], total, status, pago, data_entrega, modalidade, link_pagamento, criado_em }`
 - **alteração**: `{ change_id, descricao, ops: [{ coll, id, after }] }`. `after` é o documento completo depois da mudança; `null` remove.
+- **catálogo** (`GET /v1/catalog`):
+  ```json
+  {
+    "produtos": [{ "id": 101, "nome": "Buquê Paixão 12 Rosas", "preco": 199.9, "categoria": "Buquês", "descricao": "...",
+                   "tags": ["amor"], "tipo": "produto", "ativo": true, "estoque": null, "destaque": false, "comemorativo": false,
+                   "composicao": [{ "insumo_id": "i1", "qtd": 12 }], "composicao_texto": "", "custo": null }],
+    "insumos":  [{ "id": "i1", "nome": "Rosa vermelha", "unidade": "haste", "custo": 3.2, "tipo": "flor",
+                   "perda_pct": 12, "estoque": 40, "estoque_minimo": 10, "multiplo": 20 }],
+    "configuracoes": { "horarios": { "seg": ["08:00", "19:00"], "dom": null }, "corte_mesmo_dia": "15:00",
+                       "janelas": ["09h-12h", "12h-15h"], "capacidade_pedidos_dia": 40,
+                       "retirada": { "ativa": true, "endereco": "..." }, "fretes": [{ "bairro": "Centro", "valor": 10, "ativo": true }],
+                       "categorias": ["Buquês"], "destaques_home": [101] }
+  }
+  ```
+  `tipo` é `produto` ou `complemento`. `custo` é o custo do produto quando não há ficha técnica (`composicao`). Os ids são os da
+  iFlores; a Equipe guarda cada registro como `{loja}:ifl:{id}` e devolve o `external_id` nas alterações (`/v1/changes`).
+  O catálogo é puxado ao conectar e depois a cada hora, exceto enquanto houver alteração do Alex ainda não confirmada pela iFlores.
 
 Regras:
 - Sem o `/v1/analytics/diario`, o Alex não consegue dizer de onde vêm os visitantes nem o efeito dos destaques da página inicial. As recomendações mostram essa limitação.
 - `GET /v1/sync` deve devolver tudo que mudou desde o cursor, em ordem, e um cursor novo. Reenviar o mesmo registro é seguro: a Equipe faz upsert por `id`.
 - Os envios da Equipe passam por uma fila: em erro, ela tenta de novo com espera crescente (1 min, 2 min, 4 min… até 6 h, 8 tentativas). Responda 2xx só quando gravou.
+
+## 4.1 Carga de uma loja piloto (antes da API da iFlores)
+
+Para testar com uma loja real antes de a API acima estar pronta, envie os dados no mesmo formato:
+
+```http
+POST /api/v1/importar
+Authorization: Bearer ifa_...
+Content-Type: application/json
+
+{ "produtos": [...], "insumos": [...], "configuracoes": {...},
+  "dias": [{ "data": "2026-11-20", "visitas": 180, "visitas_pagina": { "home": 110, "categoria": 40, "produto": 30 },
+             "carrinhos": 15, "checkouts": 9, "pedidos": 6, "faturamento": 1020.5, "vendas": { "101": 3 }, "buscas": { "101": 22 } }],
+  "clientes": [...], "pedidos": [...] }
+```
+
+Cada parte é opcional e a carga pode ser repetida (faz upsert). Os dias vindos da iFlores substituem os números do dia.
+Modelo completo: `docs/modelo-importacao.json`. Script de apoio: `scripts/loja-piloto.mjs`.
 
 ## 5. Webhook de saída (opcional)
 

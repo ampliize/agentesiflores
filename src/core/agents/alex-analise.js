@@ -13,6 +13,7 @@ import { IFloresClient } from '../integrations/iflores.js';
 import { getTenant } from '../team.js';
 import { createTask, listTasks, updateTask, getTask } from '../tasks.js';
 import { executar } from './alex-actions.js';
+import { aplicarDias } from '../importacao.js';
 import { log } from '../events.js';
 import { addDays, localDate, brl, pct, round2, now, fmtDia } from '../util.js';
 
@@ -408,16 +409,10 @@ export function comprasItem(tenantId, termo, c) {
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-/** Atualiza as vendas por página e por produto a partir da iFlores (analytics). */
+/** Atualiza os números do site por dia a partir da iFlores (analytics), com os ids de produto da loja. */
 export async function importarAnalytics(tenantId, hoje = localDate()) {
   const cli = new IFloresClient(await getTenant(tenantId));
   if (!cli.conectado) return { importados: 0 };
   const r = await cli.analytics(addDays(hoje, -14), addDays(hoje, -1));
-  let n = 0;
-  for (const d of r?.dias || []) {
-    const id = `${tenantId}:${d.data}`; const atual = (await db().get('dias', id)) || { id, tenant_id: tenantId, data: d.data, visitas: 0, carrinhos: 0, checkouts: 0, pedidos: 0, faturamento: 0, vendas: {}, buscas: {}, descontos: 0 };
-    await db().put('dias', { ...atual, visitas: d.visitas ?? atual.visitas, carrinhos: d.carrinhos ?? atual.carrinhos, checkouts: d.checkouts ?? atual.checkouts, visitas_pagina: d.visitas_pagina ?? atual.visitas_pagina, buscas: d.buscas ?? atual.buscas });
-    n++;
-  }
-  return { importados: n };
+  return { importados: await aplicarDias(tenantId, r?.dias || []) };
 }

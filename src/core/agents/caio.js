@@ -102,7 +102,7 @@ async function propostas(tenantId) {
     if (!existentes.has(nome)) out.push({ nome, plataforma: cfg.plataformas.meta ? 'meta' : 'google', produto_ids: [ordenados[0].p.id], orcamento_diario: vt.diaria, mensagem: `Presente para ${data.nome} com entrega garantida`, justificativa: `${data.nome} em ${data.faltam} dias. ${ordenados[0].p.nome} tem a maior margem por unidade (${brl(ordenados[0].a.mc)}, ${pct(ordenados[0].a.mc_pct)}).` });
   }
   const campanhas = await listCampaigns(tenantId);
-  if (cfg.plataformas.google && !campanhas.some((c) => c.plataforma === 'google' && c.tipo === 'pesquisa')) {
+  if (cfg.plataformas.google && ordenados.length && !campanhas.some((c) => c.plataforma === 'google' && c.tipo === 'pesquisa')) {
     out.push({ nome: `Pesquisa: floricultura ${cfg.regiao.cidade}`, plataforma: 'google', tipo: 'pesquisa', produto_ids: ordenados.slice(0, 3).map((x) => x.p.id), orcamento_diario: Math.min(25, vt.diaria), mensagem: 'Flores com entrega no mesmo dia', palavras: [`floricultura ${cfg.regiao.cidade.toLowerCase()}`, 'entrega de flores hoje', 'buquê de rosas entrega'], justificativa: 'Captura quem já está procurando flores na região.' });
   }
   return out;
@@ -119,7 +119,7 @@ export async function analisar(tenantId, { motivo = 'análise programada' } = {}
       if (cfg.autonomia === 'sugerir') { await createTask(tenantId, { responsavel: 'caio', solicitante: 'caio', tipo: 'sugestao', titulo: `${d.acao === 'pausar' ? 'Pausar' : 'Ajustar'} "${d.c.nome}"`, detalhes: d.motivo, acao: { acao: d.acao, params: { campanha_id: d.c.id, novo: d.novo } } }); continue; }
       await executarDecisao(tenantId, d);
     }
-    for (const pr of await propostas(tenantId)) {
+    for (const pr of (await propostas(tenantId)).filter((x) => x.produto_ids?.length)) {
       const cr = await criativo(tenantId, pr.produto_ids[0], pr.mensagem);
       await createTask(tenantId, { responsavel: 'caio', solicitante: 'caio', tipo: 'sugestao', titulo: `Criar campanha "${pr.nome}" (${brl(pr.orcamento_diario)}/dia)`, detalhes: `${pr.justificativa} Criativo: ${cr.origem}.`, acao: { acao: 'criar_campanha', params: { ...pr, criativo_post_id: cr.post_id } } });
     }
