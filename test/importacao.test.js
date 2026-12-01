@@ -164,3 +164,13 @@ test('loja real recém-criada (sem dados) não quebra em nenhuma tela nem nas pe
   const erros = (await api(V, 'GET', '/atividade')).body.filter((a) => /Erro na rotina/.test(a.message));
   assert.deepEqual(erros.map((e) => e.message), [], `rotinas: ${feitos.join(',')}`);
 });
+
+test('conexão com a iFlores recusa resposta vazia com mensagem clara', async () => {
+  const { IFloresClient } = await import('../src/core/integrations/iflores.js');
+  const http = await import('node:http');
+  const srv = http.createServer((_q, r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(); }).listen(0);
+  try {
+    const cli = new IFloresClient({ iflores: { base_url: `http://127.0.0.1:${srv.address().port}`, token: 'x' } });
+    await assert.rejects(() => cli.ping(), /sem conteúdo/);
+  } finally { srv.close(); }
+});

@@ -5,7 +5,9 @@ export class IFloresClient {
   async req(method, path, body) {
     const res = await fetch(this.cfg.base_url.replace(/\/$/, '') + path, { method, headers: { authorization: `Bearer ${this.cfg.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error(`iFlores ${method} ${path}: ${res.status}`);
-    return res.json();
+    const texto = await res.text();
+    if (!texto.trim()) throw new Error(`iFlores ${method} ${path} respondeu ${res.status} sem conteúdo`);
+    try { return JSON.parse(texto); } catch { throw new Error(`iFlores ${method} ${path} respondeu algo que não é JSON`); }
   }
   ping() { return this.conectado ? this.req('GET', '/v1/store') : Promise.resolve({ demo: true }); }
   /** Sincroniza o catálogo, insumos e configurações para a base compartilhada. */
