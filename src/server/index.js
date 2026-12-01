@@ -60,7 +60,9 @@ export function createApp({ store } = {}) {
   // ---------- plataforma iFlores ----------
   const plataforma = (req, res, next) => (process.env.IFLORES_PLATFORM_KEY && req.get('x-platform-key') === process.env.IFLORES_PLATFORM_KEY ? next() : res.status(401).json({ error: 'X-Platform-Key inválida' }));
   app.post('/api/v1/plataforma/lojas', plataforma, wrap(async (req, res) => {
-    const { nome, iflores_store_id, iflores = {}, agentes = PLANO_PADRAO } = req.body || {};
+    const { nome, iflores_store_id, iflores = {}, agentes = PLANO_PADRAO, webhook_url } = req.body || {};
+    // o webhook da iFlores fica em {base_url}/v1/webhook (docs/INTEGRACAO-IFLORES.md, seção 5)
+    const urlWebhook = webhook_url || (iflores.base_url ? `${String(iflores.base_url).replace(/\/$/, '')}/v1/webhook` : '');
     if (!nome) return res.status(400).json({ error: 'nome é obrigatório' });
     if (iflores_store_id && (await db().list('tenants', null, (t) => t.iflores_store_id === iflores_store_id)).length) return res.status(409).json({ error: 'Loja já cadastrada' });
     const id = `loja_${crypto.randomBytes(8).toString('hex')}`;
@@ -68,7 +70,7 @@ export function createApp({ store } = {}) {
       plano: { agentes: Object.fromEntries(AGENT_KEYS.map((k) => [k, agentes.includes(k)])) },
       iflores: { base_url: iflores.base_url || '', token: iflores.token || '', connected: !!(iflores.base_url && iflores.token) },
       integrations: { whatsapp: { connected: false }, meta_ads: { connected: false }, google_ads: { connected: false }, instagram: { connected: false } },
-      webhook: { url: '', enabled: false, secret: crypto.randomBytes(16).toString('hex') } });
+      webhook: { url: urlWebhook, enabled: !!urlWebhook, secret: crypto.randomBytes(24).toString('hex') } });
     const api_key = await novaChave(id);
     const criada = await db().get('tenants', id);
     res.status(201).json({ loja_id: id, api_key, webhook_secret: criada.webhook.secret, panel_url: painel(req, assinarSessao(id)) });

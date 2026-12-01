@@ -1,3 +1,4 @@
+import { paraChangesIflores } from './iflores-mapa.js';
 // Cliente da API da iFlores. O contrato está em docs/INTEGRACAO-IFLORES.md.
 // Sem loja conectada, a base compartilhada local (store) é a fonte de verdade (demonstração).
 export class IFloresClient {
@@ -13,7 +14,13 @@ export class IFloresClient {
   /** Sincroniza o catálogo, insumos e configurações para a base compartilhada. */
   async catalogo() { return this.conectado ? this.req('GET', '/v1/catalog') : null; }
   /** Envia uma alteração feita pelo Alex (produto, estoque, datas, fretes...). */
-  async aplicar(change) { return this.conectado ? this.req('POST', '/v1/changes', change) : { demo: true }; }
+  async aplicar(change) {
+    if (!this.conectado) return { demo: true };
+    const lotes = paraChangesIflores(change);
+    const results = [];
+    for (const l of lotes) results.push(...((await this.req('POST', '/v1/changes', l)).results || []));
+    return { ok: true, enviados: lotes.length, results };
+  }
   async criarPedido(order) { return this.conectado ? this.req('POST', '/v1/orders', order) : null; }
   /** Visitas, buscas por produto, vendas e funil por dia (analytics da loja). */
   async analytics(de, ate) { return this.conectado ? this.req('GET', `/v1/analytics/diario?de=${de}&ate=${ate}`) : null; }

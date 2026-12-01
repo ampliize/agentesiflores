@@ -137,7 +137,7 @@ export async function applyChanges(tenantId, { actor, comando = '', descricao, o
   }
   const change = await db().put('changes', { id: uid('chg_'), tenant_id: tenantId, actor, comando, descricao, origem, ops: before.map(({ coll, id, before: b, after }) => ({ coll, id, before: b, after })), revertida: false, created_at: now() });
   log(tenantId, actor, descricao, { type: 'alteracao', kind: 'acao', level: 'success', data: { change_id: change.id } });
-  enfileirar(tenantId, 'alteracao.aplicar', { change_id: change.id, descricao, ops: change.ops.map(({ coll, id, after }) => ({ coll, id, after })) });
+  enfileirar(tenantId, 'alteracao.aplicar', { change_id: change.id, descricao, ops: change.ops.map(({ coll, id, before: b, after }) => ({ coll, id, before: b, after })) });
   await notificarDisponibilidade(tenantId, before, s0);
   return change;
 }

@@ -19,7 +19,9 @@ function erro(msg) { return Object.assign(new Error(msg), { status: 400 }); }
 /** Produtos, insumos e configurações. Faz upsert; produtos e insumos que não vieram ficam como estão. */
 export async function aplicarCatalogo(tenantId, cat = {}) {
   const r = { produtos: 0, insumos: 0, configuracoes: false };
-  const insumos = cat.insumos || []; const produtos = cat.produtos || [];
+  const insumos = cat.insumos || [];
+  // Na iFlores, complementos (cartão, chocolate...) vêm numa lista à parte e são alterados pela coleção "addons".
+  const produtos = [...(cat.produtos || []), ...(cat.complementos || []).map((c) => ({ ...c, tipo: 'complemento', categoria: c.categoria || 'Complementos', _coll: 'addons' }))];
   for (const i of insumos) if (i?.id == null || !i.nome) throw erro('Cada insumo precisa de id e nome');
   for (const p of produtos) if (p?.id == null || !p.nome || num(p.preco) == null) throw erro('Cada produto precisa de id, nome e preço');
   const insAtuais = await db().getMany('insumos', insumos.map((i) => idLocal(tenantId, i.id)));
@@ -34,17 +36,22 @@ export async function aplicarCatalogo(tenantId, cat = {}) {
     const id = idLocal(tenantId, p.id); const atual = prodAtuais.get(id);
     return { ...(atual || {}), id, tenant_id: tenantId, external_id: String(p.id), nome: texto(p.nome), preco: num(p.preco),
       categoria: texto(p.categoria, atual?.categoria || 'Produtos'), descricao: texto(p.descricao, atual?.descricao || ''), tags: Array.isArray(p.tags) ? p.tags : atual?.tags || [],
-      tipo: p.tipo === 'complemento' ? 'complemento' : 'produto', ativo: p.ativo !== false, estoque: num(p.estoque), destaque: !!p.destaque, comemorativo: !!p.comemorativo,
+      tipo: p.tipo === 'complemento' ? 'complemento' : 'produto', external_coll: p._coll || 'products', preco_promocional: num(p.preco_promocional), ativo: p.ativo !== false, estoque: num(p.estoque), destaque: !!p.destaque, comemorativo: !!p.comemorativo,
       composicao: (p.composicao || []).filter((c) => c?.insumo_id != null && num(c.qtd) != null).map((c) => ({ insumo_id: idLocal(tenantId, c.insumo_id), qtd: num(c.qtd) })),
       composicao_texto: texto(p.composicao_texto, atual?.composicao_texto || ''), custo_informado: num(p.custo, atual?.custo_informado ?? null) };
   }));
   r.produtos = produtos.length;
-  const c = cat.configuracoes;
+  // Bairros de entrega da iFlores viram a tabela de fretes (com o UUID para alterar o frete depois).
+  const entregas = Array.isArray(cat.entregas) ? cat.entregas.filter((e) => e?.nome) : null;
+  const limitacoes = Array.isArray(cat.limitacoes) ? cat.limitacoes.map(String) : null;
+  const c = entregas || limitacoes ? { ...(cat.configuracoes || {}) } : cat.configuracoes;
   if (c && typeof c === 'object') {
     const atual = await getSettings(tenantId);
     const permitido = ['horarios', 'horarios_especiais', 'datas_bloqueadas', 'recebendo_pedidos', 'corte_mesmo_dia', 'janelas', 'capacidade_pedidos_dia', 'retirada', 'fretes', 'modo_comemorativo', 'categorias'];
     const novo = Object.fromEntries(Object.entries(c).filter(([k]) => permitido.includes(k)));
     if (Array.isArray(c.destaques_home)) novo.destaques_home = c.destaques_home.map((x) => idLocal(tenantId, x));
+    if (entregas) novo.fretes = entregas.map((e) => ({ bairro: texto(e.nome), valor: num(e.frete, 0), ativo: e.ativo !== false, external_id: e.id != null ? String(e.id) : undefined }));
+    if (limitacoes) novo.iflores_limitacoes = limitacoes;
     await db().put('settings', { ...DEFAULT_SETTINGS, ...atual, ...novo, id: tenantId, tenant_id: tenantId });
     r.configuracoes = true;
   }

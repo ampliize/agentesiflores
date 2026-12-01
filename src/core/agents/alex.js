@@ -50,8 +50,11 @@ export async function relatorioSemanal(tenantId, hoje = localDate()) {
   const procurados = Object.entries(atual.buscas).map(([id, b]) => ({ id, nome: prods[id]?.nome || id, buscas: b, vendas: atual.vendas[id] || 0 }))
     .map((x) => ({ ...x, conv: x.buscas ? x.vendas / x.buscas : 0 })).sort((a, b) => b.buscas - a.buscas).slice(0, 6);
   const f = funil(atual); const fa = funil(anterior);
+  const s = await getSettings(tenantId);
   return {
     atual, anterior,
+    // o que a loja não mede: o painel mostra o aviso em vez de exibir zero como se fosse dado
+    limitacoes: [...(s.metricas_indisponiveis || []).map((m) => `${m}: a iFlores ainda não mede`), ...(s.observacao_analytics ? [s.observacao_analytics] : [])],
     variacoes: { faturamento: variacao(atual.faturamento, anterior.faturamento), pedidos: variacao(atual.pedidos, anterior.pedidos), visitas: variacao(atual.visitas, anterior.visitas), conversao: variacao(atual.conversao, anterior.conversao), ticket: variacao(atual.ticket, anterior.ticket) },
     funil: f.map((e, i) => ({ ...e, taxa_anterior: fa[i].taxa })),
     top, procurados,

@@ -104,10 +104,15 @@ export async function sincronizar(tenantId) {
   if (!cli.conectado) { await db().put('sync_estado', { ...e, ultima: now(), resultado: 'Loja ainda não conectada à iFlores: os dados ficam na fila e serão enviados assim que conectar.' }); return { conectado: false }; }
   let recebidos = 0;
   try {
-    const r = await cli.alteracoesDesde(e.cursor);
-    for (const c of r.clientes || []) { await aplicarClienteIflores(tenantId, c); recebidos++; }
-    for (const o of r.pedidos || []) { await aplicarPedidoIflores(tenantId, o); recebidos++; }
-    await db().put('sync_estado', { ...e, cursor: r.cursor ?? e.cursor, ultima: now(), resultado: `${recebidos} registro(s) recebidos`, erros: [] });
+    // A iFlores devolve até 250 clientes e 250 pedidos por página; has_more pede a próxima (limite de 60 chamadas/min).
+    let cursor = e.cursor; let paginas = 0; let r;
+    do {
+      r = await cli.alteracoesDesde(cursor);
+      for (const c of r.clientes || []) { await aplicarClienteIflores(tenantId, c); recebidos++; }
+      for (const o of r.pedidos || []) { await aplicarPedidoIflores(tenantId, o); recebidos++; }
+      cursor = r.cursor ?? cursor; paginas++;
+      await db().put('sync_estado', { ...e, cursor, ultima: now(), resultado: `${recebidos} registro(s) recebidos`, erros: [] });
+    } while (r.has_more && paginas < 10);
   } catch (err) {
     await db().put('sync_estado', { ...e, ultima: now(), resultado: 'falhou', erros: [...(e.erros || []), { em: now(), erro: err.message }].slice(-10) });
     throw err;

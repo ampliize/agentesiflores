@@ -414,5 +414,11 @@ export async function importarAnalytics(tenantId, hoje = localDate()) {
   const cli = new IFloresClient(await getTenant(tenantId));
   if (!cli.conectado) return { importados: 0 };
   const r = await cli.analytics(addDays(hoje, -14), addDays(hoje, -1));
-  return { importados: await aplicarDias(tenantId, r?.dias || []) };
+  const importados = await aplicarDias(tenantId, r?.dias || []);
+  // A iFlores avisa o que não mede (ex.: buscas, visitas por produto). O Alex mostra isso e não tira conclusão desses números.
+  if (Array.isArray(r?.metricas_indisponiveis) || r?.observacao) {
+    const s = await getSettings(tenantId);
+    await db().put('settings', { ...s, id: tenantId, tenant_id: tenantId, metricas_indisponiveis: (r.metricas_indisponiveis || []).map(String), observacao_analytics: r.observacao ? String(r.observacao) : null });
+  }
+  return { importados };
 }

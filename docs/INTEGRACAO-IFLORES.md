@@ -151,3 +151,19 @@ Configure com `PUT /api/v1/webhook` `{ "url": "https://...", "enabled": true }` 
 | `LIMITE_REQ_POR_MINUTO` | limite de requisições por loja (padrão 240) |
 | `ROTINAS_CONCORRENCIA` | quantas lojas processar em paralelo nas rotinas (padrão 8) |
 | `DB_PATH` | arquivo SQLite (para muitas lojas, trocar por Postgres mantendo a interface do store) |
+
+## 10. Adaptação ao contrato publicado pela iFlores (dez/2026)
+
+O documento da iFlores descreve o que está no ar em `https://www.iflores.app.br/v1`. O núcleo traduz assim
+(`src/core/integrations/iflores-mapa.js` e `src/core/importacao.js`):
+
+| Assunto | iFlores | Equipe dos Sonhos |
+|---|---|---|
+| Complementos | lista `complementos`, alterados pela coleção `addons` | produto `tipo: complemento`, `external_coll: addons` |
+| Bairros | `entregas: [{ id, nome, frete }]`, alterados por `neighborhoods.delivery_fee` | `settings.fretes` com `external_id` |
+| Insumos | não existem (`insumos: []`) | margem fica marcada como cálculo parcial |
+| Alterações | patch parcial, campos em inglês, UUID da iFlores, até 50 ops | `products.preco → price`, `ativo → is_available`, `estoque → stock_quantity`, `nome → name`, `descricao → description`, `categoria → category`, `preco_promocional → promotional_price`. Campos que a iFlores não tem (tags, composição, destaque) não são enviados |
+| Sync | `has_more` + `cursor` opaco | percorre até 10 páginas por rodada (limite de 60 chamadas/min) |
+| Analytics | `metricas_indisponiveis`, `observacao` | guardado nas configurações e mostrado em "A semana em números"; o Alex não tira conclusão de buscas ou visitas por produto |
+| Webhook | `POST /v1/webhook`, eventos `agent.*`, `id` estável, HMAC hex | `pedido.* → agent.pedido`, `produto.*`/`alteracao.* → agent.alteracao`; outros eventos não são enviados; 3 tentativas com o mesmo `id` |
+| Provisionamento | envia `iflores: { base_url, token }` | webhook padrão `{base_url}/v1/webhook`; `webhook_secret` de 48 caracteres (mínimo da iFlores: 32) |

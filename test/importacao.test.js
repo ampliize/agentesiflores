@@ -115,7 +115,7 @@ test('conectar a iFlores testa o acesso e já traz catálogo e números', async 
 
 test('catálogo não sobrescreve uma alteração do Alex que ainda não chegou à iFlores', async () => {
   const antes = catalogoChamado;
-  await comLoja(B, () => enfileirar(B, 'alteracao.aplicar', { change_id: 'x', descricao: 'teste', ops: [] }));
+  await comLoja(B, () => enfileirar(B, 'alteracao.aplicar', { change_id: 'x', descricao: 'teste', ops: [{ coll: 'products', id: `${B}:ifl:101`, before: { external_id: '101', preco: 10 }, after: { external_id: '101', preco: 12 } }] }));
   const feitos = await comLoja(B, () => rotinas(B, { forcar: true }));
   assert.ok(feitos.includes('catalogo'));
   assert.equal(catalogoChamado, antes, 'o catálogo não foi puxado enquanto há alteração pendente');

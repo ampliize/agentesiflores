@@ -166,6 +166,7 @@ async function painelAlex(out) {
     const kpi = (l, val, d) => `<div class="kpi"><small>${l}</small><b>${val}</b>${d == null ? '' : `<span class="${d >= 0 ? 'up' : 'down'}">${sinal(d)}</span>`}</div>`;
     modal(`<span class="panel-kicker">ÚLTIMOS 7 DIAS · COMPARADOS COM OS 7 ANTERIORES</span><h2 style="margin-top:12px">A semana da loja</h2>
       <div class="kpis">${kpi('Faturamento', brl(a.faturamento), v.faturamento)}${kpi('Pedidos', a.pedidos ?? 0, v.pedidos)}${kpi('Ticket médio', brl(a.ticket), v.ticket)}${kpi('Conversão', pct(a.conversao), v.conversao)}</div>
+      ${(s.limitacoes || []).length ? `<ul class="fatos">${s.limitacoes.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
       ${(s.top || []).length ? `<h3>Mais vendidos</h3>${s.top.map((x) => `<div class="plan-item"><span>${esc(x.nome)}</span><b>${x.qtd}</b></div>`).join('')}` : ''}
       <button class="primary" onclick="location.href='${crm('resultados')}'">Abrir relatório completo</button>`);
   };
