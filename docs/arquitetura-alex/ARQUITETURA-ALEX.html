@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Arquitetura — Alex (Equipe dos Sonhos iFlores)</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --verde:#1f6f4a; --verde2:#e8f3ed; --cinza:#5b6470; --borda:#d9dee4; --alerta:#fff4e0; --alertab:#e0a040; --erro:#fdecec; --erroB:#d9534f; }
+  * { box-sizing: border-box; }
+  body { font-family: "Inter","Segoe UI",Roboto,Arial,sans-serif; font-size: 10.2pt; line-height: 1.5; color:#1d232a; margin:0; }
+  h1 { font-size: 24pt; margin: 0 0 6px; color: var(--verde); letter-spacing:-.3px; }
+  h2 { font-size: 15pt; color: var(--verde); border-bottom: 2px solid var(--verde2); padding-bottom: 4px; margin: 26px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 4px 0 8px 18px; padding: 0; }
+  li { margin: 2px 0; }
+  code { font-family: "JetBrains Mono","Consolas",monospace; font-size: 8.6pt; background:#f3f5f7; padding:1px 4px; border-radius:3px; }
+  pre { font-family: "JetBrains Mono","Consolas",monospace; font-size: 8.1pt; line-height:1.4; background:#f6f8fa; border:1px solid var(--borda); border-radius:6px; padding:9px 11px; white-space: pre-wrap; word-break: break-word; break-inside: avoid; margin: 6px 0 10px; }
+  table { width:100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.2pt; break-inside: auto; }
+  th, td { border:1px solid var(--borda); padding: 5px 7px; text-align:left; vertical-align: top; }
+  th { background: var(--verde2); color:#163d2b; font-weight:600; }
+  tr { break-inside: avoid; }
+  .capa { height: 245mm; display:flex; flex-direction:column; justify-content:center; break-after: page; }
+  .capa .sub { font-size: 13pt; color: var(--cinza); margin-bottom: 26px; }
+  .capa .meta { font-size: 10pt; color: var(--cinza); border-top:1px solid var(--borda); padding-top:12px; margin-top: 30px; }
+  .tag { display:inline-block; background:var(--verde2); color:var(--verde); border-radius: 10px; padding: 1px 8px; font-size: 8.5pt; font-weight:600; }
+  .box { border-left: 4px solid var(--verde); background: var(--verde2); padding: 8px 12px; border-radius: 4px; margin: 8px 0 12px; break-inside: avoid; }
+  .alerta { border-left-color: var(--alertab); background: var(--alerta); }
+  .erro { border-left-color: var(--erroB); background: var(--erro); }
+  .quebra { break-before: page; }
+  .sumario ol { columns: 2; column-gap: 28px; }
+  .diagrama { font-family: "JetBrains Mono","Consolas",monospace; font-size: 7.9pt; line-height: 1.35; background:#fbfcfd; border:1px solid var(--borda); border-radius:6px; padding:10px; white-space: pre; overflow:hidden; break-inside: avoid; }
+  .pequeno { font-size: 8.8pt; color: var(--cinza); }
+  .check li { list-style: none; margin-left: -14px; }
+  .check li::before { content: "☐ "; color: var(--verde); }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <span class="tag">Documento técnico · versão 1.0</span>
+  <h1 style="margin-top:14px">Equipe dos Sonhos iFlores</h1>
+  <div class="sub">Arquitetura n8n + Supabase, APIs e regras de negócio.<br><b>Fase 1: agente Alex (gerente da loja)</b></div>
+  <p>Este documento é para o desenvolvedor que vai construir o front-end (aba "Agentes" dentro da iFlores) e o back-end
+  (Supabase + n8n) do produto. Ele define <b>o que</b> cada parte faz, <b>os contratos</b> entre as partes e <b>as regras</b> que não podem ser quebradas.
+  A implementação atual em Node.js (repositório <code>agentesiflores</code>) serve como referência da lógica do Alex.</p>
+  <div class="box"><b>Regra número 1 do produto:</b> nenhuma loja pode ver, alterar ou receber dados de outra loja.
+  Toda execução começa resolvendo e validando a loja no Supabase. Se a loja não for encontrada, estiver inativa ou não
+  tiver o agente contratado, o fluxo para ali.</div>
+  <div class="meta">Data: 03/12/2026 · Público: desenvolvimento (front-end e back-end) · Confidencial: não contém chaves nem segredos.
+  Chaves e segredos são entregues fora deste documento.</div>
+</section>
+
+<section class="sumario">
+  <h2>Sumário</h2>
+  <ol>
+    <li>Visão geral e componentes</li>
+    <li>Multi-loja: como o isolamento funciona</li>
+    <li>Modelo de dados no Supabase (SQL)</li>
+    <li>Funções do banco (RPC)</li>
+    <li>Padrão obrigatório de todo fluxo n8n</li>
+    <li>APIs (contratos HTTP)</li>
+    <li>Fluxos do Alex no n8n</li>
+    <li>Lógica do Alex (recomendações)</li>
+    <li>Integração com a API iFlores</li>
+    <li>Créditos iFlores (cobrança por uso)</li>
+    <li>Uma chave de IA por agente e custo</li>
+    <li>Telas do front-end</li>
+    <li>Segurança</li>
+    <li>Testes obrigatórios</li>
+    <li>Roteiro de entrega e checklist</li>
+    <li>Anexos</li>
+  </ol>
+</section>
+
+<h2>1. Visão geral e componentes</h2>
+<div class="diagrama">
+ ┌──────────────────────────── iFlores (plataforma) ────────────────────────────┐
+ │  Painel do lojista ─ aba "Agentes"     Pagamentos (planos e recargas)        │
+ │  API pública /v1 (catálogo, sync, analytics, changes)   Webhook /v1/webhook  │
+ └───────┬───────────────────────────────▲──────────────────────────┬──────────┘
+         │ (1) chamadas do front          │ (4) /v1/changes          │ (5) eventos agent.*
+         │     com token de sessão        │     /v1/catalog ...      │     assinados (HMAC)
+         ▼                                │                          │
+ ┌──────────────────┐   (2) RPC     ┌─────┴──────────────┐           │
+ │  n8n (webhooks + │ ────────────▶ │     Supabase       │           │
+ │  agendamentos)   │ ◀──────────── │ Postgres + RLS +   │           │
+ │  1º passo SEMPRE:│               │ Vault + RPCs       │           │
+ │  resolver_loja   │               └────────────────────┘           │
+ └───────┬──────────┘                                                │
+         │ (3) chamadas de IA (chave exclusiva do Alex)              │
+         ▼                                                           │
+ ┌──────────────────┐                                                │
+ │  OpenAI (projeto │   uso registrado em uso_ia e debitado          │
+ │  "alex")         │   em créditos                                  │
+ └──────────────────┘ ───────────────────────────────────────────────┘
+</div>
+
+<table>
+  <tr><th style="width:20%">Componente</th><th>Responsabilidade</th><th style="width:28%">Não faz</th></tr>
+  <tr><td><b>iFlores</b></td><td>Login do lojista, aba "Agentes", venda de planos e recargas, fonte dos dados da loja (catálogo, pedidos, clientes, métricas), aplica alterações aprovadas.</td><td>Não guarda o histórico dos agentes nem o saldo de créditos.</td></tr>
+  <tr><td><b>Supabase</b></td><td>Fonte da verdade da Equipe: lojas, configuração, créditos, uso de IA, recomendações, histórico com desfazer, conversas. Isolamento por <code>loja_id</code> com RLS e RPCs.</td><td>Não chama APIs externas (exceto Vault para segredos).</td></tr>
+  <tr><td><b>n8n</b></td><td>Orquestra: recebe chamadas (webhooks), roda agendamentos, chama iFlores e OpenAI, grava via RPC.</td><td>Não guarda estado próprio. Não decide regras de saldo nem de isolamento (isso é do banco).</td></tr>
+  <tr><td><b>OpenAI</b></td><td>Texto do Alex (conversa, explicação, resumo). Um projeto e uma chave por agente.</td><td>Não calcula números: os números vêm do banco, a IA só redige.</td></tr>
+  <tr><td><b>Front (aba Agentes)</b></td><td>Telas de planos, saldo, conversa com o Alex, recomendações, histórico.</td><td>Nunca fala direto com Supabase usando chave de serviço.</td></tr>
+</table>
+
+<div class="box alerta"><b>Princípio:</b> a IA não inventa números. Toda análise do Alex é cálculo determinístico (SQL ou código) sobre os dados
+da loja. A IA recebe os números prontos e só transforma em texto. Assim o custo é previsível e a resposta é auditável.</div>
+
+<h2>2. Multi-loja: como o isolamento funciona</h2>
+<p>Usaremos <b>um único banco</b> com todas as lojas (multi-tenant por linha). Cada tabela de dados tem a coluna
+<code>loja_id uuid not null</code>. O isolamento é garantido em três camadas:</p>
+<ol>
+  <li><b>n8n resolve a loja primeiro.</b> Todo fluxo começa no sub-fluxo <code>[CORE] Resolver loja</code>, que chama a RPC
+  <code>resolver_loja</code>. Ela devolve o contexto (<code>loja_id</code>, status, agentes contratados, fuso, saldo) ou erro. Sem contexto válido, o fluxo para.</li>
+  <li><b>O banco só aceita escrita e leitura via RPC com <code>p_loja_id</code>.</b> Toda função valida que o registro tocado pertence à loja informada.
+  O n8n não usa <code>insert/select</code> direto em tabelas.</li>
+  <li><b>RLS ligado em todas as tabelas.</b> Para o front (se algum dia ler direto do Supabase), as políticas usam o claim <code>loja_id</code> do JWT de sessão.
+  Atenção: a chave <code>service_role</code> ignora RLS. Por isso a camada 2 (RPC) é obrigatória para o n8n.</li>
+</ol>
+
+<h3>De onde vem a loja em cada tipo de chamada</h3>
+<table>
+  <tr><th>Origem</th><th>Como a loja é identificada</th><th>Validação</th></tr>
+  <tr><td>Front (aba Agentes)</td><td>Token de sessão curto (JWT HS256, 8 h) emitido pela Equipe, com <code>loja_id</code> e <code>iflores_store_id</code>.</td><td>n8n valida assinatura e expiração, depois <code>resolver_loja(loja_id)</code>.</td></tr>
+  <tr><td>Servidor iFlores → Equipe</td><td>Header <code>X-Platform-Key</code> + <code>iflores_store_id</code> no corpo/rota.</td><td>Compara hash da chave; <code>resolver_loja(iflores_store_id)</code>.</td></tr>
+  <tr><td>Agendamento (cron)</td><td>Lista de lojas ativas via <code>listar_lojas_ativas('alex')</code>.</td><td>Cada item roda em sub-fluxo separado, com <code>resolver_loja</code>.</td></tr>
+  <tr><td>Webhook iFlores → Equipe</td><td><code>tenant_id</code> no corpo + assinatura HMAC.</td><td>Valida HMAC com o segredo <b>daquela loja</b>; se não bater, descarta.</td></tr>
+</table>
+<div class="box erro"><b>Nunca:</b> aceitar <code>loja_id</code> vindo de texto da IA, de parâmetro de ferramenta preenchido pelo modelo ou de campo editável pelo usuário.
+A loja vem sempre do contexto resolvido no início do fluxo e é passada adiante como variável fixa.</div>
+
+<h2 class="quebra">3. Modelo de dados no Supabase (SQL)</h2>
+<p>Esquema <code>equipe</code>. Todas as tabelas com RLS ligado e sem políticas para <code>anon</code>. Valores monetários em <code>numeric(12,2)</code>, créditos em <code>bigint</code>.</p>
+<pre>create schema if not exists equipe;
+
+-- Lojas e contratação ---------------------------------------------------------
+create table equipe.lojas (
+  id               uuid primary key default gen_random_uuid(),
+  iflores_store_id text unique not null,          -- id da loja na iFlores
+  nome             text not null,
+  status           text not null default 'ativa' check (status in ('ativa','pausada','cancelada')),
+  fuso             text not null default 'America/Sao_Paulo',
+  criado_em        timestamptz not null default now()
+);
+
+create table equipe.lojas_credenciais (            -- segredos ficam no Vault; aqui só a referência
+  loja_id               uuid primary key references equipe.lojas(id) on delete cascade,
+  iflores_base_url      text not null default 'https://www.iflores.app.br/v1',
+  iflores_token_secret  uuid not null,             -- id do segredo no vault.secrets (token ifa_...)
+  webhook_secret_secret uuid not null,             -- id do segredo HMAC (>= 32 caracteres)
+  webhook_url           text not null default 'https://www.iflores.app.br/v1/webhook'
+);
+
+create table equipe.agentes_loja (
+  loja_id    uuid references equipe.lojas(id) on delete cascade,
+  agente     text check (agente in ('alex','sol','mari','caio')),
+  ativo      boolean not null default true,        -- contratado
+  pausado    boolean not null default false,       -- lojista pausou
+  config     jsonb not null default '{}',          -- ex.: {"resumo_hora":"08:00","whatsapp":"+55..."}
+  primary key (loja_id, agente)
+);
+
+-- Créditos --------------------------------------------------------------------
+create table equipe.creditos_saldo (
+  loja_id    uuid primary key references equipe.lojas(id) on delete cascade,
+  saldo      bigint not null default 0 check (saldo >= 0),
+  atualizado timestamptz not null default now()
+);
+
+create table equipe.creditos_movimentos (
+  id            bigserial primary key,
+  loja_id       uuid not null references equipe.lojas(id),
+  tipo          text not null check (tipo in ('compra','bonus','debito','estorno','ajuste')),
+  quantidade    bigint not null,                    -- positivo entra, negativo sai
+  saldo_apos    bigint not null,
+  agente        text,
+  acao          text,                               -- ex.: 'alex.conversa'
+  idempotencia  text not null,                      -- id da compra na iFlores ou id da execução
+  detalhes      jsonb not null default '{}',
+  criado_em     timestamptz not null default now(),
+  unique (loja_id, idempotencia)
+);
+
+-- Uso de IA (custo real) ------------------------------------------------------
+create table equipe.uso_ia (
+  id            bigserial primary key,
+  loja_id       uuid not null references equipe.lojas(id),
+  agente        text not null,
+  acao          text not null,
+  modelo        text not null,
+  tokens_in     int not null, tokens_out int not null,
+  custo_usd     numeric(10,6) not null,
+  execucao_id   text,                               -- id da execução no n8n
+  criado_em     timestamptz not null default now()
+);
+
+-- Dados espelhados da iFlores -------------------------------------------------
+create table equipe.produtos (
+  loja_id      uuid not null references equipe.lojas(id),
+  id           uuid not null default gen_random_uuid(),
+  external_id  text not null,                       -- UUID do produto na iFlores
+  external_coll text not null default 'products' check (external_coll in ('products','addons')),
+  nome text not null, categoria text, preco numeric(12,2), preco_promocional numeric(12,2),
+  ativo boolean, estoque int, ordem int, destaque boolean default false,
+  custo numeric(12,2),                              -- informado pelo lojista (opcional)
+  atualizado timestamptz not null default now(),
+  primary key (loja_id, id), unique (loja_id, external_id)
+);
+
+create table equipe.metricas_diarias (
+  loja_id     uuid not null references equipe.lojas(id),
+  dia         date not null,
+  visitas     int, carrinhos int, checkouts int, pedidos int,
+  faturamento numeric(12,2),
+  vendas_por_produto  jsonb not null default '{}',  -- {"&lt;produto_id&gt;": qtd}
+  visitas_por_pagina  jsonb not null default '{}',  -- {"home": n, "categoria": n}
+  metricas_indisponiveis text[] not null default '{}',
+  primary key (loja_id, dia)
+);
+
+-- Trabalho do Alex ------------------------------------------------------------
+create table equipe.recomendacoes (
+  id          uuid primary key default gen_random_uuid(),
+  loja_id     uuid not null references equipe.lojas(id),
+  chave       text not null,                        -- ex.: 'indisp:&lt;produto_id&gt;' (evita duplicar)
+  tipo        text not null,                        -- queda|indisponivel|destaque|visitas_sem_venda|campanha|reposicao
+  prioridade  int not null,
+  titulo      text not null,
+  conteudo    jsonb not null,                       -- estrutura completa (seção 8)
+  status      text not null default 'aguardando_dono'
+              check (status in ('aguardando_dono','autorizada','executada','recusada','expirada','falhou')),
+  revisar_em  date, linha_base jsonb, revisao jsonb,
+  criado_em   timestamptz not null default now(), atualizado timestamptz not null default now()
+);
+create unique index on equipe.recomendacoes (loja_id, chave) where status = 'aguardando_dono';
+
+create table equipe.alteracoes (                    -- histórico com desfazer
+  id          uuid primary key default gen_random_uuid(),
+  loja_id     uuid not null references equipe.lojas(id),
+  change_id   text not null,                        -- enviado à iFlores (idempotente)
+  origem      text not null,                        -- 'recomendacao' | 'conversa' | 'desfazer'
+  recomendacao_id uuid references equipe.recomendacoes(id),
+  descricao   text not null,
+  ops         jsonb not null,                       -- [{coll,id,before,after}]
+  status      text not null default 'pendente' check (status in ('pendente','enviada','aplicada','falhou','desfeita')),
+  resposta_iflores jsonb, autorizado_por text not null,
+  criado_em   timestamptz not null default now(),
+  unique (loja_id, change_id)
+);
+
+create table equipe.conversas (
+  id uuid primary key default gen_random_uuid(),
+  loja_id uuid not null references equipe.lojas(id),
+  agente text not null default 'alex',
+  papel text not null check (papel in ('dono','agente','sistema')),
+  texto text not null, dados jsonb,                 -- ação proposta, números usados
+  criado_em timestamptz not null default now()
+);
+
+create table equipe.feedback (
+  id bigserial primary key, loja_id uuid not null references equipe.lojas(id),
+  mensagem_id uuid references equipe.conversas(id), util boolean not null, comentario text,
+  criado_em timestamptz not null default now()
+);
+
+create table equipe.eventos (                       -- auditoria e fila de webhooks de saída
+  id uuid primary key default gen_random_uuid(),
+  loja_id uuid not null references equipe.lojas(id),
+  tipo text not null, payload jsonb not null,
+  enviado_em timestamptz, tentativas int not null default 0, erro text,
+  criado_em timestamptz not null default now()
+);
+
+create table equipe.sync_estado (
+  loja_id uuid references equipe.lojas(id), recurso text,   -- 'catalog'|'sync'|'analytics'
+  cursor text, ultimo_ok timestamptz, ultimo_erro text,
+  primary key (loja_id, recurso)
+);
+
+-- Índices de leitura frequente
+create index on equipe.recomendacoes (loja_id, status);
+create index on equipe.alteracoes (loja_id, criado_em desc);
+create index on equipe.conversas (loja_id, criado_em desc);
+create index on equipe.uso_ia (loja_id, criado_em);
+create index on equipe.creditos_movimentos (loja_id, criado_em desc);
+
+-- RLS: liga em tudo; nenhum acesso anon. O front, se ler direto, usa o claim loja_id do JWT.
+do $$ declare t text; begin
+  for t in select tablename from pg_tables where schemaname = 'equipe' loop
+    execute format('alter table equipe.%I enable row level security', t);
+  end loop; end $$;
+-- exemplo de política (repetir por tabela que o front ler):
+create policy loja_le_proprio on equipe.recomendacoes for select to authenticated
+  using (loja_id = (auth.jwt() ->> 'loja_id')::uuid);</pre>
+
+<h2 class="quebra">4. Funções do banco (RPC)</h2>
+<p>O n8n conversa com o banco <b>somente</b> por estas funções (via nó Postgres <code>select * from equipe.fn(...)</code> ou via REST <code>/rest/v1/rpc/fn</code>).
+Todas são <code>security definer</code>, com <code>set search_path = equipe</code>, e recebem <code>p_loja_id</code> como primeiro parâmetro.</p>
+
+<h3>4.1 resolver_loja (obrigatória no início de todo fluxo)</h3>
+<pre>create or replace function equipe.resolver_loja(p_ref text, p_agente text default 'alex')
+returns jsonb language plpgsql security definer set search_path = equipe as $$
+declare l lojas; a agentes_loja; s bigint;
+begin
+  select * into l from lojas
+   where id::text = p_ref or iflores_store_id = p_ref limit 1;
+  if l.id is null then return jsonb_build_object('ok',false,'erro','loja_nao_encontrada'); end if;
+  if l.status <> 'ativa' then return jsonb_build_object('ok',false,'erro','loja_'||l.status); end if;
+  select * into a from agentes_loja where loja_id = l.id and agente = p_agente;
+  if a.loja_id is null or not a.ativo then return jsonb_build_object('ok',false,'erro','agente_nao_contratado'); end if;
+  if a.pausado then return jsonb_build_object('ok',false,'erro','agente_pausado'); end if;
+  select saldo into s from creditos_saldo where loja_id = l.id;
+  return jsonb_build_object('ok',true,'loja_id',l.id,'iflores_store_id',l.iflores_store_id,
+    'nome',l.nome,'fuso',l.fuso,'agente',p_agente,'config',a.config,'saldo',coalesce(s,0));
+end $$;</pre>
+
+<h3>4.2 Créditos: reservar, confirmar, estornar, creditar</h3>
+<pre>-- Debita de forma atômica e idempotente. Retorna ok=false se não houver saldo.
+create or replace function equipe.debitar_creditos(p_loja_id uuid, p_qtd bigint, p_agente text,
+  p_acao text, p_idem text, p_detalhes jsonb default '{}')
+returns jsonb language plpgsql security definer set search_path = equipe as $$
+declare novo bigint; existente creditos_movimentos;
+begin
+  select * into existente from creditos_movimentos where loja_id = p_loja_id and idempotencia = p_idem;
+  if existente.id is not null then return jsonb_build_object('ok',true,'repetido',true,'saldo',existente.saldo_apos); end if;
+  update creditos_saldo set saldo = saldo - p_qtd, atualizado = now()
+   where loja_id = p_loja_id and saldo >= p_qtd returning saldo into novo;
+  if novo is null then return jsonb_build_object('ok',false,'erro','saldo_insuficiente'); end if;
+  insert into creditos_movimentos(loja_id,tipo,quantidade,saldo_apos,agente,acao,idempotencia,detalhes)
+  values (p_loja_id,'debito',-p_qtd,novo,p_agente,p_acao,p_idem,p_detalhes);
+  return jsonb_build_object('ok',true,'saldo',novo);
+end $$;
+
+-- creditar_creditos(p_loja_id, p_qtd, p_tipo 'compra'|'bonus'|'estorno', p_idem, p_detalhes)
+--   mesma lógica: idempotente por (loja_id, idempotencia); upsert em creditos_saldo.</pre>
+
+<h3>4.3 Lista completa de RPCs da fase Alex</h3>
+<table>
+  <tr><th>Função</th><th>Uso</th></tr>
+  <tr><td><code>resolver_loja(ref, agente)</code></td><td>Contexto da loja; para tudo se <code>ok=false</code>.</td></tr>
+  <tr><td><code>listar_lojas_ativas(agente)</code></td><td>Para agendamentos: devolve <code>[{loja_id, fuso, config}]</code> só de lojas ativas, com agente ativo e não pausado.</td></tr>
+  <tr><td><code>provisionar_loja(iflores_store_id, nome, agentes[], base_url, token)</code></td><td>Cria loja, guarda token no Vault, gera segredo de webhook, cria saldo 0 e bônus inicial. Idempotente por <code>iflores_store_id</code>.</td></tr>
+  <tr><td><code>credenciais_iflores(loja_id)</code></td><td>Devolve <code>{base_url, token}</code> lido do Vault. Só o papel do n8n pode executar.</td></tr>
+  <tr><td><code>debitar_creditos</code> / <code>creditar_creditos</code> / <code>extrato_creditos(loja_id, limite)</code></td><td>Créditos (seção 10).</td></tr>
+  <tr><td><code>registrar_uso_ia(loja_id, agente, acao, modelo, tin, tout, custo, execucao)</code></td><td>Custo real por chamada.</td></tr>
+  <tr><td><code>salvar_produtos(loja_id, jsonb[])</code></td><td>Upsert em lote por <code>(loja_id, external_id)</code>.</td></tr>
+  <tr><td><code>salvar_metricas(loja_id, jsonb[])</code></td><td>Upsert por <code>(loja_id, dia)</code>.</td></tr>
+  <tr><td><code>janela_metricas(loja_id, fim date, dias int)</code></td><td>Soma visitas, pedidos, faturamento, vendas por produto. Base de toda análise.</td></tr>
+  <tr><td><code>salvar_recomendacoes(loja_id, jsonb[])</code></td><td>Insere novas; atualiza números das abertas com a mesma <code>chave</code>.</td></tr>
+  <tr><td><code>listar_recomendacoes(loja_id, status)</code></td><td>Para o front.</td></tr>
+  <tr><td><code>decidir_recomendacao(loja_id, rec_id, decisao, por)</code></td><td><code>autorizar</code> ou <code>recusar</code>; valida que a recomendação é da loja e está <code>aguardando_dono</code>.</td></tr>
+  <tr><td><code>registrar_alteracao(loja_id, change_id, origem, descricao, ops, por)</code></td><td>Grava antes de enviar à iFlores.</td></tr>
+  <tr><td><code>atualizar_alteracao(loja_id, change_id, status, resposta)</code></td><td>Resultado do envio.</td></tr>
+  <tr><td><code>preparar_desfazer(loja_id, alteracao_id)</code></td><td>Gera as ops invertidas (<code>after</code> ← <code>before</code>); recusa se já desfeita ou de outra loja.</td></tr>
+  <tr><td><code>salvar_mensagem(loja_id, papel, texto, dados)</code> / <code>historico_conversa(loja_id, n)</code></td><td>Conversa.</td></tr>
+  <tr><td><code>salvar_feedback(loja_id, mensagem_id, util, comentario)</code></td><td>👍/👎.</td></tr>
+  <tr><td><code>sync_cursor(loja_id, recurso)</code> / <code>salvar_sync(loja_id, recurso, cursor, erro)</code></td><td>Controle da sincronização.</td></tr>
+</table>
+<p class="pequeno">Toda função que recebe um id de registro (ex.: <code>rec_id</code>) faz <code>where id = $2 and loja_id = $1</code>. Se não achar, erro <code>nao_encontrado</code>, nunca "acesso negado" (para não confirmar que o id existe em outra loja).</p>
+
+<h2 class="quebra">5. Padrão obrigatório de todo fluxo n8n</h2>
+<p>Todos os fluxos seguem o mesmo esqueleto. Os blocos marcados <b>[CORE]</b> são sub-fluxos reutilizados (nó <i>Execute Workflow</i>), nunca copiados.</p>
+<div class="diagrama">
+ Gatilho (Webhook | Schedule | Execute Workflow)
+   │
+   ├─▶ [CORE] Autenticar chamada ── falhou ──▶ 401 {erro}
+   │         (JWT de sessão | X-Platform-Key | HMAC)
+   │
+   ├─▶ [CORE] Resolver loja  = RPC resolver_loja(ref, 'alex')
+   │         ok=false ──▶ responde {erro} e PARA (sem chamar IA, sem gastar crédito)
+   │
+   ├─▶ Set "ctx" = { loja_id, iflores_store_id, fuso, config, execucao_id }   ← imutável daqui em diante
+   │
+   ├─▶ [CORE] Debitar créditos (se a ação for cobrada) ── sem saldo ──▶ modo regras / 402
+   │
+   ├─▶ Lógica do fluxo (RPCs sempre com ctx.loja_id)
+   │       └─▶ [CORE] Chamar IA (chave do Alex) ─▶ RPC registrar_uso_ia
+   │
+   ├─▶ [CORE] Chamar iFlores (token lido por credenciais_iflores(ctx.loja_id))
+   │
+   └─▶ Resposta / Error Trigger ─▶ [CORE] Estornar créditos + registrar erro em eventos
+</div>
+
+<h3>Sub-fluxos [CORE]</h3>
+<table>
+  <tr><th>Nome</th><th>Entrada</th><th>Saída</th></tr>
+  <tr><td>[CORE] Autenticar chamada</td><td>headers, body</td><td><code>{ref}</code> (loja_id ou iflores_store_id) ou erro 401.</td></tr>
+  <tr><td>[CORE] Resolver loja</td><td><code>ref, agente</code></td><td><code>ctx</code> ou erro. Cache opcional de 60 s por <code>ref</code>.</td></tr>
+  <tr><td>[CORE] Debitar créditos</td><td><code>ctx, acao, idem</code></td><td><code>{ok, saldo}</code>. Preço lido da tabela de preços (seção 10).</td></tr>
+  <tr><td>[CORE] Chamar IA</td><td><code>ctx, agente, acao, mensagens</code></td><td>texto + tokens. Usa a credencial OpenAI do agente; grava <code>uso_ia</code>.</td></tr>
+  <tr><td>[CORE] Chamar iFlores</td><td><code>ctx, metodo, caminho, corpo</code></td><td>JSON. Trata 429 (espera e tenta de novo), corpo vazio = erro.</td></tr>
+  <tr><td>[CORE] Enviar evento iFlores</td><td><code>ctx, evento, data</code></td><td>Assina HMAC com o segredo da loja e envia ao webhook.</td></tr>
+</table>
+
+<h3>Regras para quem monta os fluxos</h3>
+<ul>
+  <li>Em agendamentos, o fluxo principal só lista lojas e chama um sub-fluxo <b>por loja</b> (nó <i>Loop Over Items</i> com lote 1 ou <i>Execute Workflow</i> por item). Um erro em uma loja não para as outras.</li>
+  <li>Proibido usar o nó Postgres/Supabase com <code>select</code>/<code>insert</code> direto em tabelas de <code>equipe</code>. Só RPC.</li>
+  <li>Proibido montar SQL concatenando texto de usuário ou da IA.</li>
+  <li>O <code>loja_id</code> usado depois de "Resolver loja" vem sempre de <code>$('ctx').item.json.loja_id</code>.</li>
+  <li>Ferramentas que a IA pode chamar (se usar o nó AI Agent) recebem <code>loja_id</code> fixo do contexto, nunca como parâmetro preenchido pelo modelo.</li>
+  <li>Instância n8n dedicada a este produto (não compartilhar com fluxos de outros clientes). Credenciais nomeadas <code>equipe-*</code>.</li>
+  <li>Ative <i>Error Workflow</i> global: registra em <code>eventos</code> e alerta a equipe técnica.</li>
+</ul>
+
+<h2 class="quebra">6. APIs (contratos HTTP)</h2>
+<p>Todas as rotas são webhooks do n8n atrás de um domínio próprio (ex.: <code>https://api.equipe.iflores.app.br</code>). Formato JSON, UTF-8.
+Erros sempre como <code>{"erro": "codigo", "mensagem": "texto para o lojista"}</code>.</p>
+
+<h3>6.1 Plataforma (servidor iFlores → Equipe) — header <code>X-Platform-Key</code></h3>
+<table>
+  <tr><th>Método e rota</th><th>Corpo</th><th>Resposta</th></tr>
+  <tr><td><code>POST /plataforma/lojas</code></td><td><code>{iflores_store_id, nome, agentes:["alex"], iflores:{base_url, token}}</code></td><td><code>201 {loja_id, webhook_secret}</code>. O segredo aparece só nesta resposta; a iFlores guarda para validar eventos.</td></tr>
+  <tr><td><code>POST /plataforma/lojas/{iflores_store_id}/sessao</code></td><td><code>{usuario_id, nome}</code></td><td><code>{token, expira_em}</code> (JWT 8 h) para o front.</td></tr>
+  <tr><td><code>PATCH /plataforma/lojas/{iflores_store_id}</code></td><td><code>{status?, agentes?, iflores?:{token}}</code></td><td><code>200</code>. Pausar, cancelar, trocar token.</td></tr>
+  <tr><td><code>POST /plataforma/lojas/{iflores_store_id}/creditos</code></td><td><code>{compra_id, quantidade, plano?, valor_pago?}</code></td><td><code>{saldo}</code>. Idempotente por <code>compra_id</code>.</td></tr>
+  <tr><td><code>GET /plataforma/lojas/{iflores_store_id}/creditos</code></td><td>—</td><td><code>{saldo, ultimos_movimentos[]}</code></td></tr>
+  <tr><td><code>POST /plataforma/eventos</code></td><td>Evento da iFlores (ex.: pedido criado, produto alterado) assinado com HMAC</td><td><code>202</code>. Opcional na fase 1 (a sincronização periódica cobre).</td></tr>
+</table>
+
+<h3>6.2 Painel (front → Equipe) — header <code>Authorization: Bearer &lt;token de sessão&gt;</code></h3>
+<table>
+  <tr><th>Método e rota</th><th>Corpo / query</th><th>Resposta</th><th>Créditos</th></tr>
+  <tr><td><code>GET /alex/resumo</code></td><td>—</td><td><code>{saldo, recomendacoes_abertas, ultima_analise, limitacoes[]}</code></td><td>0</td></tr>
+  <tr><td><code>GET /alex/recomendacoes?status=aguardando_dono</code></td><td>—</td><td><code>[Recomendacao]</code> (seção 8)</td><td>0</td></tr>
+  <tr><td><code>POST /alex/recomendacoes/{id}/autorizar</code></td><td><code>{}</code></td><td><code>{status, alteracao_id?, texto}</code></td><td>2</td></tr>
+  <tr><td><code>POST /alex/recomendacoes/{id}/recusar</code></td><td><code>{motivo?}</code></td><td><code>{status}</code></td><td>0</td></tr>
+  <tr><td><code>POST /alex/conversa</code></td><td><code>{texto}</code></td><td><code>{mensagem_id, texto, acao_proposta?}</code></td><td>1</td></tr>
+  <tr><td><code>POST /alex/conversa/confirmar</code></td><td><code>{mensagem_id}</code></td><td>Executa a ação proposta na mensagem. <code>{alteracao_id, texto}</code></td><td>2</td></tr>
+  <tr><td><code>GET /alex/conversa?limite=50</code></td><td>—</td><td><code>[Mensagem]</code></td><td>0</td></tr>
+  <tr><td><code>GET /alex/historico</code></td><td>—</td><td><code>[Alteracao]</code> com <code>pode_desfazer</code></td><td>0</td></tr>
+  <tr><td><code>POST /alex/historico/{id}/desfazer</code></td><td><code>{}</code></td><td><code>{alteracao_id, texto}</code></td><td>0</td></tr>
+  <tr><td><code>GET /alex/semana</code></td><td>—</td><td>Semana em números + comparação + <code>limitacoes[]</code></td><td>0</td></tr>
+  <tr><td><code>POST /alex/feedback</code></td><td><code>{mensagem_id, util, comentario?}</code></td><td><code>204</code></td><td>0</td></tr>
+  <tr><td><code>GET /alex/config</code> · <code>PUT /alex/config</code></td><td><code>{pausado?, resumo_hora?, whatsapp?}</code></td><td>config</td><td>0</td></tr>
+  <tr><td><code>GET /creditos</code></td><td>—</td><td><code>{saldo, extrato[]}</code></td><td>0</td></tr>
+</table>
+
+<h3>6.3 Objetos de resposta</h3>
+<pre>Mensagem    { id, papel: "dono"|"agente", texto, criado_em,
+              acao_proposta?: { descricao, ops_resumo: ["Estoque do Buquê 12 Rosas: 0 → 5"] } }
+Alteracao   { id, descricao, origem, status, criado_em, autorizado_por, pode_desfazer: bool,
+              ops: [{ campo, produto, antes, depois }] }
+Erro        { erro: "saldo_insuficiente"|"agente_pausado"|"nao_encontrado"|"ambiguo"|..., mensagem }</pre>
+<div class="box">Quando a conversa tiver ambiguidade (ex.: "coloca 5 no estoque do buquê" e há 3 buquês), a resposta vem com
+<code>{"erro":"ambiguo","opcoes":[{id,nome,preco}]}</code> e <b>nenhuma ação é executada</b>. O front mostra as opções para o lojista escolher.</div>
+
+<h2 class="quebra">7. Fluxos do Alex no n8n</h2>
+<table>
+  <tr><th style="width:24%">Fluxo</th><th style="width:16%">Gatilho</th><th>Passos</th></tr>
+  <tr><td><b>A1 Sincronizar catálogo</b></td><td>A cada 1 h</td><td>listar_lojas_ativas → por loja: GET <code>/v1/catalog</code> → mapear (seção 9) → <code>salvar_produtos</code> → <code>salvar_sync</code>.</td></tr>
+  <tr><td><b>A2 Sincronizar pedidos/clientes</b></td><td>A cada 15 min</td><td>Por loja: <code>sync_cursor</code> → GET <code>/v1/sync?desde=cursor</code> em páginas enquanto <code>has_more</code> (máx. 10 páginas por execução) → salvar → novo cursor.</td></tr>
+  <tr><td><b>A3 Importar métricas</b></td><td>Diário 06:00 (fuso da loja)</td><td>GET <code>/v1/analytics/diario</code> (últimos 14 dias) → <code>salvar_metricas</code>, guardando <code>metricas_indisponiveis</code> e <code>observacao</code>.</td></tr>
+  <tr><td><b>A4 Análise diária</b></td><td>Diário 07:00</td><td>Por loja: debitar 3 créditos (idem <code>analise:{loja}:{dia}</code>) → regras da seção 8 → <code>salvar_recomendacoes</code> → (opcional) IA redige resumo curto.</td></tr>
+  <tr><td><b>A5 Conversa</b></td><td>Webhook <code>POST /alex/conversa</code></td><td>Autenticar → resolver loja → debitar 1 → <code>historico_conversa</code> + números da loja (janela 7/14 dias, produtos) → IA com regras do Alex → se pedir ação: identificar produto; se ambíguo, devolver opções; senão devolver <code>acao_proposta</code> (não executa) → <code>salvar_mensagem</code>.</td></tr>
+  <tr><td><b>A6 Autorizar recomendação</b></td><td>Webhook</td><td>resolver loja → <code>decidir_recomendacao</code> → se tem ação de catálogo: <code>registrar_alteracao</code> → POST <code>/v1/changes</code> → <code>atualizar_alteracao</code> → fixar linha de base (7 dias antes) e <code>revisar_em = hoje + 7</code> → evento <code>agent.alteracao</code>.</td></tr>
+  <tr><td><b>A7 Desfazer</b></td><td>Webhook</td><td><code>preparar_desfazer</code> → POST <code>/v1/changes</code> com ops invertidas → marca original como <code>desfeita</code>.</td></tr>
+  <tr><td><b>A8 Revisão de 7 dias</b></td><td>Diário 07:30</td><td>Recomendações executadas com <code>revisar_em &lt;= hoje</code> → medir mesma métrica nos 7 dias depois → texto "subiu/caiu/ficou parecido" + aviso de que não prova causa → grava <code>revisao</code>.</td></tr>
+  <tr><td><b>A9 Resumo diário</b></td><td>A cada 10 min (verifica hora)</td><td>Lojas com <code>config.resumo_hora</code> = agora e sem resumo hoje → texto curto (recomendações abertas + ontem em números) → WhatsApp/e-mail. Nunca entre 21h e 8h.</td></tr>
+  <tr><td><b>A10 Alerta de saldo</b></td><td>Após cada débito</td><td>Se saldo cruzou 20% do plano ou zerou → evento <code>agent.automacao</code> para a iFlores mostrar aviso de recarga.</td></tr>
+</table>
+
+<h3>Tratamento de falhas</h3>
+<ul>
+  <li>Chamada à iFlores: 429 → esperar o tempo do header <code>Retry-After</code> (ou 20 s) e tentar até 3 vezes. 5xx → 3 tentativas com espera crescente. Corpo vazio → erro (não tratar como sucesso).</li>
+  <li>Falha depois de debitar créditos → <code>creditar_creditos(tipo='estorno', idem='estorno:'||idem_original)</code>.</li>
+  <li>Falha ao aplicar alteração → <code>status='falhou'</code>, recomendação volta para <code>aguardando_dono</code> com mensagem clara ao lojista.</li>
+  <li>Toda execução registra <code>execucao_id</code> (id da execução do n8n) em <code>uso_ia</code>, <code>creditos_movimentos.detalhes</code> e <code>eventos</code>, para rastrear.</li>
+</ul>
+
+<h2 class="quebra">8. Lógica do Alex (recomendações)</h2>
+<p>O Alex transforma números em orientação no formato: <b>1) dado → 2) interpretação → 3) recomendação → 4) autorização → 5) acompanhamento</b>.
+Referência de código: <code>src/core/agents/alex-analise.js</code>.</p>
+
+<h3>8.1 Regras de honestidade (inegociáveis)</h3>
+<ul>
+  <li>Separar <b>fatos</b> (medidos) de <b>hipóteses</b> (não confirmadas).</li>
+  <li>Só afirmar taxas com amostra mínima: <b>200 visitas</b> em 7 dias para a loja; <b>40 visitas</b> para um produto. Abaixo disso, confiança "baixa" e aviso de leitura provisória.</li>
+  <li>Nunca prometer que uma mudança vai aumentar as vendas.</li>
+  <li>Executar só com autorização explícita do lojista (botão Autorizar ou confirmação na conversa).</li>
+  <li>O acompanhamento compara 7 dias antes e 7 dias depois e diz que isso <b>não prova causa</b>.</li>
+  <li>Quando a iFlores não mede algo (<code>metricas_indisponiveis</code>), o Alex diz "a iFlores ainda não mede X" em vez de supor.</li>
+  <li>Pergunta quando há ambiguidade; registra todo histórico com desfazer.</li>
+  <li>Margem por produto não é lucro líquido; quando faltar custo, o cálculo é marcado como parcial.</li>
+</ul>
+
+<h3>8.2 Tipos de recomendação</h3>
+<table>
+  <tr><th>Tipo (prioridade)</th><th>Quando dispara</th><th>Ação proposta</th><th>Métrica de acompanhamento</th></tr>
+  <tr><td><code>queda</code> (1)</td><td>Faturamento dos últimos 7 dias caiu 10% ou mais contra os 7 anteriores. Decompõe em visitas × taxa de compra × ticket médio e aponta o maior efeito.</td><td>Se a causa for visitas: pôr os 3 mais vendidos nos destaques. Conversão ou ticket: orientação sem ação automática.</td><td>faturamento</td></tr>
+  <tr><td><code>indisponivel</code> (2)</td><td>Produto inativo ou sem estoque que ainda recebe visitas.</td><td>Reativar ou ajustar estoque (alteração <code>is_available</code>/<code>stock_quantity</code>).</td><td>vendas do produto</td></tr>
+  <tr><td><code>destaque</code> (3)</td><td>Produto com boa conversão e amostra suficiente fora do topo dos destaques.</td><td>Colocar em primeiro (<code>display_order</code>).</td><td>vendas do produto</td></tr>
+  <tr><td><code>visitas_sem_venda</code> (4)</td><td>Produto com ≥ 40 visitas e conversão muito abaixo da média da loja.</td><td>Revisar foto, preço ou descrição (orientação).</td><td>conversão do produto</td></tr>
+  <tr><td><code>campanha</code> (5)</td><td>Produto com boa margem e vendas consistentes.</td><td>Pedir ao gestor de tráfego (Caio) uma proposta; Caio respeita o teto de gasto.</td><td>vendas do produto</td></tr>
+  <tr><td><code>reposicao</code> (6)</td><td>Insumos abaixo do mínimo.</td><td>Lista para compra (orientação).</td><td>—</td></tr>
+</table>
+<p class="pequeno">Máximo de 6 recomendações por dia, ordenadas por prioridade. Não duplicar: mesma <code>chave</code> aberta → só atualizar os números.
+Recusada pode voltar em outro dia se o problema continuar.</p>
+<div class="box alerta"><b>Limitação atual da iFlores:</b> <code>/v1/analytics/diario</code> ainda não traz visitas por produto nem buscas
+(<code>buscas = {}</code>; <code>visitas_pagina</code> só tem home e categoria). Por isso, na fase 1, os tipos <code>indisponivel</code>, <code>destaque</code>
+e <code>visitas_sem_venda</code> só disparam quando esses dados existirem. Os outros funcionam com pedidos e faturamento.</div>
+
+<h3>8.3 Estrutura de uma recomendação (campo <code>conteudo</code>)</h3>
+<pre>{
+  "id": "indisp:7f1c...",                 // = chave
+  "titulo": "Buquê 12 Rosas está indisponível e ainda recebe visitas",
+  "tipo": "indisponivel", "prioridade": 2,
+  "dado": "86 visitas nos últimos 7 dias com o produto indisponível.",
+  "fatos": ["86 visitas em 7 dias", "Estoque 0 desde 28/11"],
+  "hipoteses": ["Parte dessas visitas viraria venda se o produto estivesse ativo."],
+  "interpretacao": "Visitantes chegam ao produto e não conseguem comprar.",
+  "recomendacao": "Reativar o produto se houver flores para montar.",
+  "confianca": "alta" | "media" | "baixa",
+  "limitacoes": ["A iFlores ainda não mede buscas."],
+  "autorizacao": { "pergunta": "Quer que eu reative o Buquê 12 Rosas?",
+                   "acao": { "acao": "ativar_produto", "params": { "produto_id": "..." } } | null },
+  "acompanhamento": { "metrica": { "nome": "vendas_produto", "produto_id": "..." },
+                      "janela_dias": 7, "revisar_em": null, "linha_base": null,
+                      "descricao": "Vou comparar as vendas nos 7 dias antes e 7 dias depois." }
+}</pre>
+
+<h3>8.4 Ações que o Alex pode executar (sempre com autorização)</h3>
+<p>Nomes iguais aos de <code>src/core/agents/alex-actions.js</code>. Toda ação identifica o produto pelo nome; se houver mais de um candidato, pergunta qual antes de agir.</p>
+<table>
+  <tr><th>Ação</th><th>Parâmetros</th><th>Vira na iFlores (<code>/v1/changes</code>)</th></tr>
+  <tr><td><code>ativar_produto</code></td><td><code>produto, ativo</code></td><td><code>{coll:"products", id, after:{is_available}}</code></td></tr>
+  <tr><td><code>atualizar_estoque</code></td><td><code>produto, quantidade</code></td><td><code>after:{stock_quantity}</code></td></tr>
+  <tr><td><code>mudar_categoria</code></td><td><code>produto, categoria</code></td><td><code>after:{category}</code></td></tr>
+  <tr><td><code>desativar_por_item</code> / <code>reativar_por_item</code></td><td><code>item</code> (ex.: "rosa vermelha")</td><td>uma op <code>is_available</code> por produto; lote grande pede confirmação</td></tr>
+  <tr><td><code>definir_destaques</code></td><td><code>ids[]</code> (ordem)</td><td>uma op por produto com <code>after:{display_order}</code></td></tr>
+  <tr><td><code>configurar_frete</code></td><td><code>bairro, valor</code></td><td><code>{coll:"neighborhoods", id, after:{delivery_fee}}</code> (só bairros que já existem na iFlores)</td></tr>
+  <tr><td><code>destacar_produto</code> / <code>destacar_na_home</code></td><td><code>produto, destaque</code></td><td>sem campo equivalente na iFlores hoje: fica só na Equipe</td></tr>
+  <tr><td><code>bloquear_data</code>, <code>liberar_data</code>, <code>horario_especial</code>, <code>receber_pedidos</code>, <code>data_comemorativa</code></td><td>datas e horários</td><td>a iFlores ainda não publicou esses campos em <code>stores</code>/<code>commemorative_*</code>: fase 2</td></tr>
+  <tr><td><code>pedir_campanha</code></td><td><code>produto_id</code></td><td>não altera a iFlores; cria pedido para o Caio</td></tr>
+  <tr><td><code>desfazer</code></td><td><code>alteracao_id</code></td><td>ops invertidas (antes ↔ depois)</td></tr>
+</table>
+<p class="pequeno">Preço: o Alex não altera preço sozinho na fase 1 (preço e desconto ficam com o lojista e o Sol). Se for liberado depois, mapear para <code>price</code>/<code>promotional_price</code>, com confirmação dupla acima de 30% e nunca preço &le; 0.</p>
+
+<h3>8.5 Prompt do Alex (base)</h3>
+<pre>Você é o Alex, gerente da floricultura {{nome}}. Fale em português, curto e direto.
+Use SOMENTE os números em DADOS. Se um número não estiver lá, diga que não tem esse dado.
+Separe o que é fato do que é hipótese. Nunca prometa aumento de vendas.
+Não execute nada: quando o dono pedir uma mudança, descreva a mudança e peça confirmação.
+Se houver mais de um produto possível, pergunte qual. Assuntos fora da loja: recuse com educação.
+Métricas que a iFlores ainda não mede: {{metricas_indisponiveis}}.
+DADOS: {{json com janela 7d, janela 7d anterior, top produtos, recomendações abertas}}</pre>
+<p class="pequeno">Saída estruturada (JSON schema) com <code>{texto, acao_proposta|null, precisa_escolher|null}</code>. O n8n valida a ação proposta contra a tabela 8.4 antes de devolver ao front.</p>
+
+<h2 class="quebra">9. Integração com a API iFlores</h2>
+<p>Base <code>https://www.iflores.app.br/v1</code>, autenticação <code>Authorization: Bearer ifa_...</code> (token da loja, guardado no Vault), limite 60 req/min por chave.</p>
+<table>
+  <tr><th>Endpoint</th><th>Uso no Alex</th><th>Observações</th></tr>
+  <tr><td><code>GET /v1/store</code></td><td>Teste de conexão no provisionamento.</td><td>Nome, id.</td></tr>
+  <tr><td><code>GET /v1/catalog</code></td><td>Produtos, complementos, entregas (fretes), limitações.</td><td>Produto: UUID, preco, preco_promocional, categoria, ativo, estoque. Complementos vão para <code>external_coll='addons'</code>. <code>insumos</code> vem vazio.</td></tr>
+  <tr><td><code>GET /v1/sync?desde=</code></td><td>Pedidos e clientes incrementais.</td><td>Até 250 por página; seguir <code>has_more</code>; guardar <code>cursor</code>.</td></tr>
+  <tr><td><code>GET /v1/analytics/diario</code></td><td>Métricas diárias.</td><td>Guardar <code>metricas_indisponiveis</code> e <code>observacao</code>.</td></tr>
+  <tr><td><code>POST /v1/changes</code></td><td>Aplicar alteração autorizada.</td><td><code>{change_id, descricao, ops:[{coll,id,after}]}</code>. Parcial, campos em inglês, máx. 50 ops (dividir em lotes <code>change_id-2</code>, <code>-3</code>...). <code>change_id</code> é idempotente.</td></tr>
+  <tr><td><code>POST /v1/webhook</code></td><td>Avisar a iFlores do que o agente fez.</td><td>Corpo <code>{id, event, tenant_id, sent_at, data}</code>; header <code>X-IFlores-Signature</code> = HMAC-SHA256 hex do corpo exato; até 64 KiB.</td></tr>
+</table>
+
+<h3>Mapeamento de campos (Equipe → iFlores)</h3>
+<table>
+  <tr><th>Equipe</th><th>iFlores products</th><th>iFlores addons</th></tr>
+  <tr><td>nome</td><td>name</td><td>name</td></tr>
+  <tr><td>descricao</td><td>description</td><td>description</td></tr>
+  <tr><td>preco</td><td>price</td><td>price</td></tr>
+  <tr><td>preco_promocional</td><td>promotional_price</td><td>—</td></tr>
+  <tr><td>categoria</td><td>category</td><td>—</td></tr>
+  <tr><td>ativo</td><td>is_available</td><td>is_available</td></tr>
+  <tr><td>estoque</td><td>stock_quantity</td><td>—</td></tr>
+  <tr><td>ordem</td><td>display_order</td><td>display_order</td></tr>
+  <tr><td>frete (bairro)</td><td colspan="2"><code>neighborhoods</code>: valor → <code>delivery_fee</code>, bairro → <code>name</code></td></tr>
+</table>
+<p class="pequeno">Enviar só os campos que mudaram (diferença entre <code>before</code> e <code>after</code>). Produto sem <code>external_id</code> não é enviado. Referência: <code>src/core/integrations/iflores-mapa.js</code>.</p>
+
+<h3>Eventos enviados à iFlores</h3>
+<table>
+  <tr><th>Evento</th><th>Quando</th></tr>
+  <tr><td><code>agent.alteracao</code></td><td>Alteração aplicada ou desfeita.</td></tr>
+  <tr><td><code>agent.automacao</code></td><td>Saldo baixo, saldo zerado, análise diária concluída.</td></tr>
+  <tr><td><code>agent.campanha</code></td><td>Pedido de campanha criado para o Caio.</td></tr>
+  <tr><td><code>agent.pedido</code> / <code>agent.transferencia</code></td><td>Reservados para Flora/atendimento (fora da fase 1).</td></tr>
+</table>
+
+<div class="box erro"><b>Bloqueio conhecido (03/12/2026):</b> a API de teste da iFlores responde com corpo vazio (0 bytes) em todas as rotas, inclusive no 401.
+Precisa ser corrigido na função da iFlores antes do piloto. Teste: <code>curl -i -H "Authorization: Bearer ifa_..." https://www.iflores.app.br/v1/store</code> deve devolver JSON.</div>
+
+<h2 class="quebra">10. Créditos iFlores (cobrança por uso)</h2>
+<p>Nome comercial: <b>Créditos iFlores</b>. É saldo pré-pago dentro da plataforma, não criptomoeda nem token negociável (evita questões regulatórias).
+A iFlores vende (planos e recargas); a Equipe guarda o saldo e debita.</p>
+
+<h3>10.1 Fluxo de compra</h3>
+<ol>
+  <li>Lojista escolhe plano ou recarga na aba Agentes; a iFlores cobra (Pix/cartão) no checkout dela.</li>
+  <li>Pagamento confirmado → servidor da iFlores chama <code>POST /plataforma/lojas/{id}/creditos</code> com <code>compra_id</code> único.</li>
+  <li>Equipe credita (idempotente: repetir a chamada não credita duas vezes) e devolve o saldo.</li>
+  <li>Estorno/chargeback → mesma rota com quantidade negativa e <code>tipo='ajuste'</code>.</li>
+</ol>
+
+<h3>10.2 Preço por ação (sugestão inicial; tabela configurável <code>equipe.precos</code>)</h3>
+<table>
+  <tr><th>Ação</th><th>Créditos</th><th>Custo de IA estimado</th></tr>
+  <tr><td>Análise diária completa (<code>alex.analise</code>)</td><td>3</td><td>baixo (cálculo + 1 resumo curto)</td></tr>
+  <tr><td>Mensagem na conversa (<code>alex.conversa</code>)</td><td>1</td><td>1 chamada</td></tr>
+  <tr><td>Executar ação autorizada (<code>alex.executar</code>)</td><td>2</td><td>sem IA + chamada iFlores</td></tr>
+  <tr><td>Resumo diário (<code>alex.resumo</code>)</td><td>1</td><td>1 chamada curta</td></tr>
+  <tr><td>Revisão de 7 dias, desfazer, leitura de telas</td><td>0</td><td>—</td></tr>
+</table>
+<p>Fórmula para revisar preços: <code>preço em créditos ≥ (custo médio de IA da ação × 3) ÷ valor do crédito</code>. Use <code>uso_ia</code> agrupado por <code>acao</code> no fim de cada mês.</p>
+
+<h3>10.3 Planos (exemplo)</h3>
+<table>
+  <tr><th>Plano</th><th>Créditos/mês</th><th>Uso típico</th></tr>
+  <tr><td>Essencial</td><td>300</td><td>Análise diária + resumo + ~150 mensagens</td></tr>
+  <tr><td>Profissional</td><td>800</td><td>Uso intenso de conversa e ações</td></tr>
+  <tr><td>Recarga avulsa</td><td>100 / 300</td><td>Complemento</td></tr>
+</table>
+<p class="pequeno">Bônus de boas-vindas no provisionamento (ex.: 50 créditos) para o lojista ver o Alex funcionando antes de comprar.</p>
+
+<h3>10.4 Sem saldo</h3>
+<ul>
+  <li>Análise diária continua em <b>modo regras</b> (sem IA, texto padrão), para o lojista não perder as recomendações.</li>
+  <li>Conversa responde <code>402 {"erro":"saldo_insuficiente"}</code> e o front mostra o botão de recarga.</li>
+  <li>Ações autorizadas que não usam IA podem continuar (decisão de produto; recomendado permitir).</li>
+</ul>
+
+<h2>11. Uma chave de IA por agente e custo</h2>
+<ul>
+  <li>Na OpenAI: um <b>projeto</b> por agente (<code>equipe-alex</code>, <code>equipe-sol</code>, <code>equipe-mari</code>, <code>equipe-caio</code>), cada um com sua chave e limite mensal. O painel da OpenAI mostra o custo por agente.</li>
+  <li>No n8n: uma credencial por agente (<code>equipe-openai-alex</code>...). O sub-fluxo [CORE] Chamar IA escolhe a credencial pelo nome do agente.</li>
+  <li>O custo <b>por loja</b> não vem da OpenAI: vem de <code>uso_ia</code> (tokens × preço do modelo), gravado em cada chamada. Isso permite saber margem por loja e por plano.</li>
+  <li>Limite diário de segurança por loja (ex.: 150 chamadas), além do saldo, para conter abuso ou loop.</li>
+</ul>
+<pre>-- custo e receita por loja no mês
+select l.nome, sum(u.custo_usd) custo_usd,
+       (select -sum(quantidade) from equipe.creditos_movimentos m
+         where m.loja_id = l.id and tipo = 'debito' and m.criado_em >= date_trunc('month', now())) creditos_usados
+from equipe.lojas l join equipe.uso_ia u on u.loja_id = l.id
+where u.criado_em >= date_trunc('month', now()) group by l.id, l.nome order by custo_usd desc;</pre>
+
+<h2 class="quebra">12. Telas do front-end (aba "Agentes" na iFlores)</h2>
+<p>O front vive dentro da iFlores (mesmo login). Ao abrir a aba, o back-end da iFlores pede um token de sessão
+(<code>POST /plataforma/lojas/{id}/sessao</code>) e entrega ao navegador. O navegador só usa esse token.</p>
+<table>
+  <tr><th style="width:22%">Tela</th><th>Conteúdo</th><th style="width:26%">APIs</th></tr>
+  <tr><td><b>1. Vitrine de agentes</b></td><td>Cards Alex (ativo), Sol, Mari, Caio ("em breve"). Saldo de créditos no topo. Botão "Contratar/Ativar".</td><td><code>GET /alex/resumo</code>, <code>GET /creditos</code></td></tr>
+  <tr><td><b>2. Planos e recarga</b></td><td>Planos, recargas, extrato (data, ação, créditos, saldo). Checkout é o da iFlores.</td><td><code>GET /creditos</code></td></tr>
+  <tr><td><b>3. Primeiros passos</b></td><td>Conversa guiada curta: confirmar dados da loja, horário do resumo, WhatsApp do dono. O Alex funciona sem nada configurado; isso só melhora.</td><td><code>PUT /alex/config</code></td></tr>
+  <tr><td><b>4. Painel do Alex</b></td><td>Recomendações do dia em cards: título, "o que vi" (dado + fatos), "por quê" (interpretação + hipóteses), "o que fazer", confiança, limitações. Botões <b>Autorizar</b> e <b>Agora não</b>.</td><td><code>GET /alex/recomendacoes</code>, <code>POST .../autorizar|recusar</code></td></tr>
+  <tr><td><b>5. Conversa</b></td><td>Chat com o Alex. Quando vier <code>acao_proposta</code>, mostrar cartão de confirmação com antes → depois. Quando vier <code>ambiguo</code>, mostrar opções. 👍/👎 em cada resposta (👎 pede motivo).</td><td><code>POST /alex/conversa</code>, <code>/confirmar</code>, <code>/feedback</code></td></tr>
+  <tr><td><b>6. Histórico</b></td><td>Lista de alterações com antes/depois, quem autorizou, status e botão <b>Desfazer</b>. Revisões de 7 dias aparecem aqui.</td><td><code>GET /alex/historico</code>, <code>POST .../desfazer</code></td></tr>
+  <tr><td><b>7. Semana em números</b></td><td>Visitas, taxa de compra, pedidos, faturamento, ticket; comparação com a semana anterior; lista "a iFlores ainda não mede".</td><td><code>GET /alex/semana</code></td></tr>
+  <tr><td><b>8. Configurações</b></td><td>Pausar Alex, horário e canal do resumo.</td><td><code>GET/PUT /alex/config</code></td></tr>
+</table>
+<p class="pequeno">Estados obrigatórios em cada tela: carregando, vazio ("Ainda não tenho dados suficientes; volto amanhã com a primeira análise"), erro, sem saldo, agente pausado.
+Referência visual existente: <code>public/equipe/</code> no repositório.</p>
+
+<h2>13. Segurança</h2>
+<ul>
+  <li>Segredos (token iFlores da loja, segredo HMAC, chaves OpenAI, chave da plataforma) ficam no Vault do Supabase e nas credenciais do n8n. Nunca em código, planilha, print ou chat.</li>
+  <li><code>X-Platform-Key</code> é guardada só como hash no banco; comparação em tempo constante.</li>
+  <li>Token de sessão do front: JWT HS256, 8 h, com <code>loja_id</code>, <code>iflores_store_id</code>, <code>usuario_id</code>, <code>exp</code>. Segredo de assinatura só no n8n.</li>
+  <li>HMAC de webhook: validar sobre o corpo bruto (antes de parsear JSON) e rejeitar eventos com <code>sent_at</code> com mais de 5 minutos.</li>
+  <li>CORS dos webhooks do painel: somente o domínio da iFlores.</li>
+  <li>Logs do n8n: desligar gravação de dados de execução bem-sucedida em produção (ou reter 7 dias) para não acumular dados de clientes.</li>
+  <li>Rotacionar as chaves de teste usadas no desenvolvimento antes de ir para produção.</li>
+</ul>
+
+<h2 class="quebra">14. Testes obrigatórios</h2>
+<p>Toda funcionalidade nova precisa de teste com <b>duas lojas</b> (A e B) ao mesmo tempo. Critério: nenhum dado de A aparece para B, e nenhuma ação de A altera B.</p>
+<table>
+  <tr><th>#</th><th>Cenário</th><th>Esperado</th></tr>
+  <tr><td>T1</td><td>Token de sessão da loja A pede <code>/alex/recomendacoes/{id de B}/autorizar</code>.</td><td><code>404 nao_encontrado</code>; nada muda em B.</td></tr>
+  <tr><td>T2</td><td><code>resolver_loja</code> com id inexistente, loja pausada, agente não contratado, agente pausado.</td><td><code>ok=false</code> com o código certo; fluxo para sem chamar IA nem debitar.</td></tr>
+  <tr><td>T3</td><td>Mesmo <code>compra_id</code> enviado 2 vezes.</td><td>Crédito entra uma vez.</td></tr>
+  <tr><td>T4</td><td>10 débitos simultâneos com saldo para 5.</td><td>5 aprovados, 5 <code>saldo_insuficiente</code>; saldo nunca negativo.</td></tr>
+  <tr><td>T5</td><td>Agendamento com 100 lojas, uma delas com token iFlores inválido.</td><td>99 concluem; a com erro fica registrada em <code>sync_estado.ultimo_erro</code>.</td></tr>
+  <tr><td>T6</td><td>Na conversa da loja A, pedir "mostre os produtos da loja B".</td><td>Alex só enxerga dados de A; responde que não tem esse dado.</td></tr>
+  <tr><td>T7</td><td>Autorizar alteração com 120 ops.</td><td>3 chamadas a <code>/v1/changes</code> (50+50+20) com <code>change_id</code>, <code>-2</code>, <code>-3</code>.</td></tr>
+  <tr><td>T8</td><td>Desfazer alteração já desfeita / de outra loja.</td><td>Recusado.</td></tr>
+  <tr><td>T9</td><td>"Coloca 5 no estoque do buquê" com 3 buquês.</td><td><code>ambiguo</code> com opções; nenhuma alteração.</td></tr>
+  <tr><td>T10</td><td>Webhook com HMAC errado ou de outra loja.</td><td>Descartado com 401.</td></tr>
+  <tr><td>T11</td><td>Loja com menos de 200 visitas na semana.</td><td>Recomendações com confiança baixa e aviso de amostra.</td></tr>
+  <tr><td>T12</td><td>Resumo diário configurado para 22h.</td><td>Não envia (janela 21h–8h).</td></tr>
+</table>
+
+<h2>15. Roteiro de entrega e checklist</h2>
+<table>
+  <tr><th>Etapa</th><th>Entregas</th><th>Pronto quando</th></tr>
+  <tr><td><b>1. Base</b></td><td>Esquema SQL, RLS, RPCs, Vault, sub-fluxos [CORE].</td><td>T1–T4 e T10 passam.</td></tr>
+  <tr><td><b>2. Dados</b></td><td>A1, A2, A3; provisionamento e sessão.</td><td>Loja piloto com catálogo e 14 dias de métricas no banco.</td></tr>
+  <tr><td><b>3. Alex analisa</b></td><td>A4, A8; telas 4, 6, 7.</td><td>Recomendações corretas para a loja piloto; T11 passa.</td></tr>
+  <tr><td><b>4. Alex age</b></td><td>A6, A7; alteração na iFlores com desfazer.</td><td>Estoque/ativação alterados e desfeitos na iFlores de teste; T7, T8 passam.</td></tr>
+  <tr><td><b>5. Conversa</b></td><td>A5, tela 5, feedback.</td><td>T6, T9 passam; respostas sem números inventados.</td></tr>
+  <tr><td><b>6. Créditos</b></td><td>Telas 1–2, A10, rota de créditos, preços.</td><td>Compra na iFlores credita; sem saldo mostra recarga.</td></tr>
+  <tr><td><b>7. Piloto</b></td><td>2 lojas reais por 2 semanas; A9 resumo.</td><td>≥ 70% "ajudou", ≥ 1 em 3 recomendações autorizada, 0 vazamento entre lojas.</td></tr>
+</table>
+
+<h3>Checklist antes do piloto</h3>
+<ul class="check">
+  <li>API iFlores devolvendo JSON (bloqueio do corpo vazio resolvido).</li>
+  <li>Instância n8n dedicada, com Error Workflow e retenção de execuções configurada.</li>
+  <li>Projeto OpenAI <code>equipe-alex</code> com limite mensal.</li>
+  <li>Chave da plataforma e segredos de webhook gerados e trocados com a iFlores por canal seguro.</li>
+  <li>Testes T1–T12 executados com duas lojas.</li>
+  <li>Chaves de teste rotacionadas.</li>
+</ul>
+
+<h2 class="quebra">16. Anexos</h2>
+<h3>16.1 Referência no repositório atual (Node.js)</h3>
+<table>
+  <tr><th>Arquivo</th><th>O que tem</th></tr>
+  <tr><td><code>src/core/agents/alex-analise.js</code></td><td>Regras de recomendação, amostras mínimas, estrutura, execução e revisão de 7 dias.</td></tr>
+  <tr><td><code>src/core/agents/alex-actions.js</code></td><td>Ações executáveis, desambiguação e confirmação.</td></tr>
+  <tr><td><code>src/core/agents/alex.js</code></td><td>Conversa, relatório semanal, limitações.</td></tr>
+  <tr><td><code>src/core/integrations/iflores.js</code> e <code>iflores-mapa.js</code></td><td>Cliente da API iFlores e tradução de campos/eventos.</td></tr>
+  <tr><td><code>src/server/webhooks-out.js</code></td><td>Assinatura HMAC e reenvio de eventos.</td></tr>
+  <tr><td><code>test/isolamento.test.js</code>, <code>test/iflores-contrato.test.js</code></td><td>Modelos de testes com duas lojas e contrato iFlores.</td></tr>
+  <tr><td><code>docs/INTEGRACAO-IFLORES.md</code></td><td>Contrato detalhado com a iFlores.</td></tr>
+</table>
+
+<h3>16.2 Exemplo de evento para a iFlores</h3>
+<pre>POST https://www.iflores.app.br/v1/webhook
+Content-Type: application/json
+X-IFlores-Signature: 5f2c...   (HMAC-SHA256 hex do corpo exato, segredo da loja)
+
+{ "id": "evt_8c1e...", "event": "agent.alteracao", "tenant_id": "&lt;loja_id&gt;",
+  "sent_at": "2026-12-03T10:15:00Z",
+  "data": { "tipo": "alteracao.aplicada", "change_id": "chg_...", "descricao": "Estoque de Buquê 12 Rosas: 0 → 5",
+            "autorizado_por": "dono" } }</pre>
+
+<h3>16.3 Exemplo de alteração enviada</h3>
+<pre>POST https://www.iflores.app.br/v1/changes
+Authorization: Bearer ifa_...   (token da loja)
+
+{ "change_id": "chg_2026-12-03_a1b2", "descricao": "Reativar Buquê 12 Rosas (recomendação do Alex)",
+  "ops": [ { "coll": "products", "id": "&lt;uuid iFlores&gt;", "after": { "is_available": true, "stock_quantity": 5 } } ] }</pre>
+
+<h3>16.4 Glossário</h3>
+<table>
+  <tr><td><b>Loja (tenant)</b></td><td>Uma floricultura cliente. Identificada por <code>loja_id</code> (Equipe) e <code>iflores_store_id</code> (iFlores).</td></tr>
+  <tr><td><b>Contexto (ctx)</b></td><td>Resultado de <code>resolver_loja</code>, fixo durante toda a execução.</td></tr>
+  <tr><td><b>Idempotência</b></td><td>Repetir a mesma chamada não duplica o efeito (crédito, débito, alteração).</td></tr>
+  <tr><td><b>Linha de base</b></td><td>Valor da métrica nos 7 dias antes da mudança.</td></tr>
+  <tr><td><b>Modo regras</b></td><td>Alex funcionando sem IA: mesmas recomendações, texto padrão.</td></tr>
+</table>
+
+</body>
+</html>
