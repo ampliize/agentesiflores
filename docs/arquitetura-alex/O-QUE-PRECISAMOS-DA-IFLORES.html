@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Alex — o que precisamos da iFlores</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --verde:#1f6f4a; --verde2:#e8f3ed; --cinza:#5b6470; --borda:#d9dee4; --alerta:#fff4e0; --alertab:#e0a040; --erro:#fdecec; --erroB:#d9534f; }
+  * { box-sizing: border-box; }
+  body { font-family: "Inter","Segoe UI",Roboto,Arial,sans-serif; font-size: 10.2pt; line-height: 1.5; color:#1d232a; margin:0; }
+  h1 { font-size: 24pt; margin: 0 0 6px; color: var(--verde); letter-spacing:-.3px; }
+  h2 { font-size: 15pt; color: var(--verde); border-bottom: 2px solid var(--verde2); padding-bottom: 4px; margin: 26px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 4px 0 8px 18px; padding: 0; }
+  li { margin: 2px 0; }
+  code { font-family: "JetBrains Mono","Consolas",monospace; font-size: 8.6pt; background:#f3f5f7; padding:1px 4px; border-radius:3px; }
+  pre { font-family: "JetBrains Mono","Consolas",monospace; font-size: 8.1pt; line-height:1.4; background:#f6f8fa; border:1px solid var(--borda); border-radius:6px; padding:9px 11px; white-space: pre-wrap; word-break: break-word; break-inside: avoid; margin: 6px 0 10px; }
+  table { width:100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.2pt; break-inside: auto; }
+  th, td { border:1px solid var(--borda); padding: 5px 7px; text-align:left; vertical-align: top; }
+  th { background: var(--verde2); color:#163d2b; font-weight:600; }
+  tr { break-inside: avoid; }
+  .capa { height: 245mm; display:flex; flex-direction:column; justify-content:center; break-after: page; }
+  .capa .sub { font-size: 13pt; color: var(--cinza); margin-bottom: 26px; }
+  .capa .meta { font-size: 10pt; color: var(--cinza); border-top:1px solid var(--borda); padding-top:12px; margin-top: 30px; }
+  .tag { display:inline-block; background:var(--verde2); color:var(--verde); border-radius: 10px; padding: 1px 8px; font-size: 8.5pt; font-weight:600; }
+  .box { border-left: 4px solid var(--verde); background: var(--verde2); padding: 8px 12px; border-radius: 4px; margin: 8px 0 12px; break-inside: avoid; }
+  .alerta { border-left-color: var(--alertab); background: var(--alerta); }
+  .erro { border-left-color: var(--erroB); background: var(--erro); }
+  .quebra { break-before: page; }
+  .sumario ol { columns: 2; column-gap: 28px; }
+  .diagrama { font-family: "JetBrains Mono","Consolas",monospace; font-size: 7.9pt; line-height: 1.35; background:#fbfcfd; border:1px solid var(--borda); border-radius:6px; padding:10px; white-space: pre; overflow:hidden; break-inside: avoid; }
+  .pequeno { font-size: 8.8pt; color: var(--cinza); }
+  .check li { list-style: none; margin-left: -14px; }
+  .check li::before { content: "☐ "; color: var(--verde); }
+</style>
+<style>.capa{height:auto;display:block;break-after:auto;margin-bottom:10px} td.n{width:5%;text-align:center;font-weight:600;color:var(--verde)}</style>
+</head><body>
+<section class="capa">
+  <span class="tag">Integração iFlores ↔ Equipe dos Sonhos · Fase 1: Alex</span>
+  <h1 style="margin-top:12px">O que precisamos do time iFlores</h1>
+  <div class="sub" style="margin-bottom:10px">Checklist de entregas para começar a integração do agente Alex</div>
+  <p><b>Divisão de responsabilidades:</b> a Equipe dos Sonhos cuida do n8n e do Supabase (agentes, banco, créditos, IA).
+  O time iFlores cuida de tudo dentro da iFlores: API pública, aba "Agentes" no painel do lojista, checkout de planos e recargas, e o webhook que recebe os avisos dos agentes.</p>
+  <p>Este documento acompanha o <b>ARQUITETURA-ALEX.pdf</b>, que traz os contratos completos (seções 6, 9, 10 e 12).</p>
+  <div class="box alerta"><b>Segredos (tokens, chaves, segredos de webhook) nunca por WhatsApp, e-mail ou chat.</b>
+  Usar gerenciador de senhas compartilhado ou link de uso único. Data: 04/12/2026.</div>
+</section>
+
+<h2>1. Prioridade máxima: correção da API</h2>
+<div class="box erro">Hoje todas as rotas da API de teste (<code>https://www.iflores.app.br/v1/...</code>) respondem com <b>corpo vazio (0 bytes)</b>,
+inclusive o erro 401. Sem isso nenhum teste começa.</div>
+<p><b>Como confirmar que foi resolvido:</b> enviar a saída deste comando (com o token de teste mascarado) mostrando um JSON na resposta:</p>
+<pre>curl -i -H "Authorization: Bearer ifa_..." https://www.iflores.app.br/v1/store
+curl -i https://www.iflores.app.br/v1/store        # sem token: deve vir 401 com JSON de erro</pre>
+
+<h2>2. Checklist de entregas</h2>
+<table>
+<tr><th>#</th><th>Item</th><th>Detalhe</th><th style="width:14%">Prazo</th></tr>
+<tr><td class="n">1</td><td><b>API respondendo JSON</b></td><td>Item 1 acima, em todas as rotas: <code>/v1/store</code>, <code>/v1/catalog</code>, <code>/v1/sync</code>, <code>/v1/analytics/diario</code>, <code>/v1/changes</code>.</td><td></td></tr>
+<tr><td class="n">2</td><td><b>Duas lojas de teste</b></td><td>Para cada uma: <code>iflores_store_id</code>, token <code>ifa_...</code> (canal seguro), pelo menos 10 produtos, alguns pedidos e 14 dias ou mais de métricas. Duas lojas são obrigatórias para testar que uma não vê dados da outra.</td><td></td></tr>
+<tr><td class="n">3</td><td><b>Formato de erro da API</b></td><td>Exemplo de resposta de erro (400, 401, 404, 429, 500) com os campos que vêm no corpo.</td><td></td></tr>
+<tr><td class="n">4</td><td><b>Limite de chamadas</b></td><td>Confirmar 60 req/min por chave; se o 429 traz <code>Retry-After</code>; quanto tempo esperar.</td><td></td></tr>
+<tr><td class="n">5</td><td><b>Resposta do <code>POST /v1/changes</code></b></td><td>Exemplo de resposta de sucesso e de falha parcial (resultado por operação?). Confirmar que reenviar o mesmo <code>change_id</code> não aplica duas vezes.</td><td></td></tr>
+<tr><td class="n">6</td><td><b>Token por loja</b></td><td>Como o token <code>ifa_...</code> de cada loja é gerado quando ela contrata o Alex, por quanto tempo vale e como é renovado ou revogado.</td><td></td></tr>
+<tr><td class="n">7</td><td><b>Webhook da iFlores</b></td><td>Confirmar que <code>https://www.iflores.app.br/v1/webhook</code> aceita <code>agent.alteracao</code>, <code>agent.automacao</code> e <code>agent.campanha</code>, validando <code>X-IFlores-Signature</code> (HMAC-SHA256 hex do corpo) com o segredo que entregamos para cada loja.</td><td></td></tr>
+<tr><td class="n">8</td><td><b>Domínio do painel</b></td><td>Domínio(s) de onde a aba "Agentes" vai chamar nossas rotas (para liberar CORS só para ele).</td><td></td></tr>
+<tr><td class="n">9</td><td><b>Contato técnico</b></td><td>Nome e canal para incidentes (API fora do ar, erro de assinatura, etc.).</td><td></td></tr>
+</table>
+
+<h2>3. Chamadas que a iFlores vai fazer para nós</h2>
+<p>Todas do <b>servidor</b> da iFlores (nunca do navegador), com o header <code>X-Platform-Key</code> que entregaremos. Endereço base enviado junto com a chave.</p>
+<table>
+<tr><th style="width:22%">Momento</th><th style="width:30%">Rota</th><th>O que a iFlores envia</th></tr>
+<tr><td>Loja contrata o Alex</td><td><code>POST /plataforma/lojas</code></td><td><code>{iflores_store_id, nome, agentes:["alex"], iflores:{base_url, token}}</code>.<br>Resposta: <code>{loja_id, webhook_secret}</code>. <b>Guardar o <code>webhook_secret</code></b>: ele aparece só nessa resposta e valida nossos avisos.</td></tr>
+<tr><td>Lojista abre a aba "Agentes"</td><td><code>POST /plataforma/lojas/{iflores_store_id}/sessao</code></td><td><code>{usuario_id, nome}</code>. Resposta: <code>{token, expira_em}</code> (8 h). Esse token vai para o navegador e é usado em todas as chamadas da aba.</td></tr>
+<tr><td>Pagamento de plano/recarga confirmado</td><td><code>POST /plataforma/lojas/{iflores_store_id}/creditos</code></td><td><code>{compra_id, quantidade, plano, valor_pago}</code>. <code>compra_id</code> único: repetir não credita duas vezes.</td></tr>
+<tr><td>Estorno ou chargeback</td><td>mesma rota</td><td><code>{compra_id: "estorno-&lt;id&gt;", quantidade: -N, tipo:"ajuste"}</code>.</td></tr>
+<tr><td>Loja pausa, cancela ou troca token</td><td><code>PATCH /plataforma/lojas/{iflores_store_id}</code></td><td><code>{status?, agentes?, iflores?:{token}}</code>.</td></tr>
+<tr><td>Mostrar saldo</td><td><code>GET /plataforma/lojas/{iflores_store_id}/creditos</code></td><td>— Resposta: <code>{saldo, ultimos_movimentos}</code>.</td></tr>
+</table>
+
+<h2>4. Telas da aba "Agentes" (front-end da iFlores)</h2>
+<p>As telas chamam nossas rotas <code>/alex/...</code> e <code>/creditos</code> com <code>Authorization: Bearer &lt;token de sessão&gt;</code>. Detalhes de cada rota na seção 6.2 do PDF de arquitetura.</p>
+<table>
+<tr><th style="width:24%">Tela</th><th>Conteúdo</th></tr>
+<tr><td>1. Vitrine de agentes</td><td>Alex (ativo); Sol, Mari e Caio "em breve". Saldo de créditos no topo.</td></tr>
+<tr><td>2. Planos e recarga</td><td>Planos, recargas e extrato. Checkout da própria iFlores.</td></tr>
+<tr><td>3. Primeiros passos</td><td>Horário do resumo diário e WhatsApp do dono (opcional).</td></tr>
+<tr><td>4. Painel do Alex</td><td>Recomendações do dia: "o que vi", "por quê", "o que fazer", confiança, limitações; botões <b>Autorizar</b> e <b>Agora não</b>.</td></tr>
+<tr><td>5. Conversa</td><td>Chat; cartão de confirmação (antes → depois) quando houver ação; lista de opções quando for ambíguo; 👍/👎 com motivo.</td></tr>
+<tr><td>6. Histórico</td><td>Alterações feitas, quem autorizou e botão <b>Desfazer</b>.</td></tr>
+<tr><td>7. Semana em números</td><td>Visitas, conversão, pedidos, faturamento, ticket, comparação e "o que a iFlores ainda não mede".</td></tr>
+<tr><td>8. Configurações</td><td>Pausar o Alex, horário e canal do resumo.</td></tr>
+</table>
+<p class="pequeno">Toda tela precisa dos estados: carregando, vazio, erro, sem saldo (botão de recarga) e agente pausado.</p>
+
+<h2>5. Dados que faltam na API (prazo, não bloqueia o início)</h2>
+<table>
+<tr><th>Dado</th><th>Por que importa</th><th style="width:14%">Prazo</th></tr>
+<tr><td>Visitas por produto em <code>/v1/analytics/diario</code></td><td>Sem isso o Alex não detecta "produto indisponível recebendo visitas", "produto que merece destaque" e "muita visita e pouca venda" (3 dos 6 tipos de recomendação).</td><td></td></tr>
+<tr><td>Buscas feitas na loja (termo e quantidade)</td><td>Mostrar o que o cliente procura e não encontra.</td><td></td></tr>
+<tr><td>Ordem de destaque na página inicial (campo em <code>stores</code> ou <code>products</code>)</td><td>Ação "colocar em primeiro na página inicial".</td><td></td></tr>
+<tr><td>Datas bloqueadas, horário especial, pausar pedidos (campos em <code>stores</code>)</td><td>Ações de agenda do Alex (fase 2).</td><td></td></tr>
+<tr><td>Ativar catálogo de data comemorativa (<code>commemorative_*</code>)</td><td>Ação de datas comemorativas (fase 2).</td><td></td></tr>
+</table>
+
+<h2>6. O que a Equipe entrega para a iFlores</h2>
+<ul class="check">
+  <li>Endereço base das rotas (<code>/plataforma/...</code>, <code>/alex/...</code>, <code>/creditos</code>).</li>
+  <li><code>X-Platform-Key</code> (canal seguro; fica só no servidor da iFlores).</li>
+  <li><code>webhook_secret</code> de cada loja (volta automaticamente na contratação).</li>
+  <li>Ambiente de teste das nossas rotas para o front ser desenvolvido em paralelo.</li>
+  <li>PDF de arquitetura completo (ARQUITETURA-ALEX.pdf).</li>
+</ul>
+
+<h2>7. Como saberemos que está pronto para o piloto</h2>
+<ul class="check">
+  <li>As duas lojas de teste sincronizam catálogo, pedidos e métricas sem erro.</li>
+  <li>Uma alteração autorizada no painel aparece na iFlores e o "Desfazer" volta ao valor anterior.</li>
+  <li>Um evento <code>agent.alteracao</code> chega ao webhook da iFlores com assinatura válida.</li>
+  <li>Uma compra de teste credita o saldo uma única vez, mesmo reenviada.</li>
+  <li>Nenhum dado da loja A aparece na loja B (nem no painel, nem na conversa).</li>
+  <li>Tokens de teste trocados antes de ir para lojas reais.</li>
+</ul>
+</body></html>
