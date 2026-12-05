@@ -70,3 +70,48 @@ test('simulador exige token', () => {
   const r = new Function('$input', simulador)({ first: () => ({ json: { headers: {}, query: {} } }) })[0].json;
   assert.equal(r.status, 401);
 });
+
+// ---- casos vistos na primeira loja real (Divina Flor, dez/2026)
+const mapearMetricas = readFileSync(new URL('../n8n/codigo/mapear-metricas.js', import.meta.url), 'utf8');
+const mapearCatalogo = readFileSync(new URL('../n8n/codigo/mapear-catalogo.js', import.meta.url), 'utf8');
+const rodarCode = (code, lojaId, resposta) => new Function('$input', '$', code)(
+  { first: () => ({ json: { resposta } }) }, () => ({ first: () => ({ json: { loja_id: lojaId } }) }))[0].json;
+
+test('dia com pedido e 0 visitas vira visitas não medidas (não zero)', () => {
+  const s = rodarCode(mapearMetricas, 'loja-A', { metricas_indisponiveis: ['buscas'], dias: [
+    { data: '2026-12-03', visitas: 0, carrinhos: 0, checkouts: 0, pedidos: 2, faturamento: 99, vendas: { x: 1 } },
+    { data: '2026-12-01', visitas: 0, carrinhos: 0, checkouts: 0, pedidos: 0, faturamento: 0 },
+    { data: '2026-11-24', visitas: 67, carrinhos: 4, checkouts: 4, pedidos: 1, faturamento: 134 } ] });
+  assert.equal(s.loja_id, 'loja-A');
+  assert.equal(s.dias[0].visitas, null);
+  assert.deepEqual(s.dias[0].metricas_indisponiveis, ['buscas', 'visitas']);
+  assert.equal(s.dias[1].visitas, 0);
+  assert.equal(s.dias[2].visitas, 67);
+});
+
+test('sem visitas medidas o Alex não afirma queda nem conversão', () => {
+  const semana = (fat, vis, ind) => ({ dias_com_dado: 7, visitas: vis, carrinhos: 0, checkouts: 0, pedidos: 8, faturamento: fat,
+    vendas_por_produto: { '101': 2 }, visitas_por_produto: {}, metricas_indisponiveis: ind });
+  const s = rodar('loja-A', { a: semana(200, 0, ['visitas']), b: semana(900, 300, []), produtos: catalogoA });
+  assert.ok(!s.recs.some((r) => r.tipo === 'queda'));
+  assert.ok(s.avisos.includes('visitas_nao_medidas'));
+});
+
+test('controla_estoque = false: estoque não conta e produto segue disponível', () => {
+  const s = rodarCode(mapearCatalogo, 'loja-B', { produtos: [
+    { id: 'p1', nome: 'Buquê', preco: 100, ativo: true, estoque: 0, controla_estoque: false, ordem: 1 },
+    { id: 'p2', nome: 'Rosa', preco: 10, ativo: true, estoque: 0, controla_estoque: true, ordem: 2 } ], complementos: [] });
+  assert.equal(s.loja_id, 'loja-B');
+  assert.equal(s.produtos[0].estoque, null);
+  assert.equal(s.produtos[1].estoque, 0);
+});
+
+test('destaque: empate na ordem conta como já estar na frente', () => {
+  const cat = [
+    { external_id: '1', external_coll: 'products', nome: 'Buquê', preco: 100, ativo: true, estoque: null, ordem: 1 },
+    { external_id: '2', external_coll: 'products', nome: 'Orquídea', preco: 90, ativo: true, estoque: null, ordem: 1 } ];
+  const semana = { dias_com_dado: 7, visitas: 300, carrinhos: 30, checkouts: 20, pedidos: 10, faturamento: 1000,
+    vendas_por_produto: { '2': 5 }, visitas_por_produto: {}, metricas_indisponiveis: [] };
+  const s = rodar('loja-A', { a: semana, b: semana, produtos: cat });
+  assert.ok(!s.recs.some((r) => r.tipo === 'destaque'));
+});

@@ -78,6 +78,8 @@ function topVendidos(w, n) {
 }
 
 function recQueda() {
+  // sem visitas medidas nas duas semanas não dá para separar visitas, conversão e ticket
+  if (semVisitas) return [];
   const d = decompor(a, b);
   if (!d || d.variacao > -0.1) return [];
   const confianca = a.visitas >= AMOSTRA_LOJA && b.visitas >= AMOSTRA_LOJA ? 'alta' : 'baixa';
@@ -141,9 +143,12 @@ function recDestaque() {
   const views = a.buscas[top.id] || 0; const taxa = views ? top.vendas / views : null;
   if (taxa !== null && taxa < lojaConv) return [];
   // ordem atual da vitrine: produtos disponíveis com "ordem" definida, do menor para o maior
-  const vitrine = produtos.filter((p) => p.ordem !== null && p.ordem !== undefined && disponibilidade(p).ok)
-    .sort((x, y) => Number(x.ordem) - Number(y.ordem)).map((p) => String(p.external_id));
-  if (vitrine[0] === top.id) return [];
+  const comOrdem = produtos.filter((p) => p.ordem !== null && p.ordem !== undefined && disponibilidade(p).ok);
+  const vitrine = comOrdem.sort((x, y) => Number(x.ordem) - Number(y.ordem)).map((p) => String(p.external_id));
+  const menorOrdem = comOrdem.length ? Number(comOrdem[0].ordem) : null;
+  const ordemTop = porId[top.id] && porId[top.id].ordem !== null && porId[top.id].ordem !== undefined ? Number(porId[top.id].ordem) : null;
+  // já está entre os primeiros (empates contam: várias lojas usam a mesma ordem para muitos produtos)
+  if (vitrine[0] === top.id || (ordemTop !== null && ordemTop <= menorOrdem)) return [];
   const totalVendas = soma(a.vendas) || 1;
   const nomes = vitrine.slice(0, 5).map((id) => porId[id] && porId[id].nome).filter(Boolean);
   const limitacoes = a.visitas < AMOSTRA_LOJA ? ['Poucas visitas na semana para afirmar o efeito dos destaques.'] : [];
@@ -181,6 +186,9 @@ function recVisitasSemVenda() {
 
 let recs = [];
 const avisos = [];
+// a iFlores marca dias em que os pedidos chegaram mas as visitas não foram registradas
+const semVisitas = a.indisponiveis.includes('visitas') || b.indisponiveis.includes('visitas');
+if (semVisitas) avisos.push('visitas_nao_medidas');
 if (!a.dias) avisos.push('sem_metricas');
 else recs = [...recQueda(), ...recIndisponivel(), ...recDestaque(), ...recVisitasSemVenda()]
   .sort((x, y) => x.prioridade - y.prioridade).slice(0, 6);
