@@ -7,7 +7,7 @@ const error = (status, message) => Object.assign(new Error(message), {status});
 export const isDemo = tenant => tenant?.demo === true && !tenant.iflores_store_id && !tenant.iflores?.connected && !tenant.iflores?.token;
 
 // Options are injectable for deterministic tests. Production uses a fixed server URL and key.
-export async function checkAlexPolicy(tenant, actions, {url=process.env.IFLORES_ALEX_POLICY_URL, key=process.env.IFLORES_PLATFORM_KEY, request=fetch}={}) {
+export async function checkAlexPolicy(tenant, actions, {url=globalThis.process?.env?.IFLORES_ALEX_POLICY_URL, key=globalThis.process?.env?.IFLORES_PLATFORM_KEY, request=globalThis.fetch}={}) {
   if(!tenant || !Array.isArray(actions) || !actions.length || actions.some(a=>!READ_ACTIONS.has(a))) return false;
   if(isDemo(tenant)) return true;
   if(!uuid.test(tenant.iflores_store_id||'')) return false;
