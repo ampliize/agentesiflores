@@ -13,6 +13,7 @@ import { IFloresClient } from '../integrations/iflores.js';
 import { getTenant } from '../team.js';
 import { createTask, listTasks, updateTask, getTask } from '../tasks.js';
 import { executar } from './alex-actions.js';
+import { requireAlex, requireAlexWrite } from '../alex-policy.js';
 import { aplicarDias } from '../importacao.js';
 import { log } from '../events.js';
 import { addDays, localDate, brl, pct, round2, now, fmtDia } from '../util.js';
@@ -233,6 +234,7 @@ export function registrarCompras(fn) { comprasDe = fn; }
 
 /** Todas as recomendações atuais da loja, por prioridade. Não grava nada. */
 export async function gerarRecomendacoes(tenantId, hoje = localDate()) {
+  await requireAlex(tenantId,'recomendacoes','consultar_catalogo','consultar_vendas');
   const fim = addDays(hoje, -1);
   const w = await janela(tenantId, fim, 7);
   const lojaConv = w.conversao_produtos;
@@ -270,8 +272,11 @@ export async function medir(tenantId, metrica, fim) {
 
 /** Executa a ação autorizada (ou marca como feita) e fixa a linha de base do acompanhamento. */
 export async function executarRecomendacao(tenantId, taskId, hoje = localDate()) {
+  await requireAlex(tenantId,'recomendacoes','consultar_catalogo','consultar_vendas');
   const t = await getTask(taskId);
   if (!t || t.tenant_id !== tenantId) throw new Error('Recomendação não encontrada');
+  if(t.status === 'concluida') throw Object.assign(new Error('Recomendação já concluída.'),{status:409});
+  if(t.recomendacao?.autorizacao?.acao) await requireAlexWrite(tenantId);
   const rec = t.recomendacao; const fim = addDays(hoje, -1);
   let r;
   if (!rec?.autorizacao?.acao) {
@@ -283,6 +288,7 @@ export async function executarRecomendacao(tenantId, taskId, hoje = localDate())
   } else {
     r = await executar(tenantId, rec.autorizacao.acao.acao, rec.autorizacao.acao.params, { comando: t.titulo, confirmado: true });
   }
+  if (r.negado || r.pergunta || (rec?.autorizacao?.acao && !r.executado)) return r;
   const revisar = addDays(hoje, 7);
   const acomp = { ...rec.acompanhamento, revisar_em: revisar, linha_base: { valor: await medir(tenantId, rec.acompanhamento.metrica, fim), janela: `${addDays(fim, -6)} a ${fim}` } };
   await updateTask(taskId, { status: 'concluida', resultado: r.texto, executada_em: now(), change_id: r.change_id, recomendacao: { ...rec, acompanhamento: acomp } }, 'dono');
@@ -292,6 +298,7 @@ export async function executarRecomendacao(tenantId, taskId, hoje = localDate())
 
 /** Compara a janela antes (fixada na execução) com a janela depois, de mesmo tamanho. */
 export async function revisarRecomendacoes(tenantId, hoje = localDate()) {
+  await requireAlex(tenantId,'recomendacoes','consultar_catalogo','consultar_vendas');
   const devidas = (await listTasks(tenantId, { tipo: 'recomendacao', status: 'concluida' }))
     .filter((t) => !t.revisada && t.recomendacao?.acompanhamento?.revisar_em && t.recomendacao.acompanhamento.revisar_em <= hoje);
   for (const t of devidas) {

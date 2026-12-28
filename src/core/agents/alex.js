@@ -11,6 +11,7 @@ import { periodo, compararSemanas, funil, listOrders, topPerguntas } from '../or
 import { analisarProduto, impactoDesconto } from '../finance.js';
 import { proximasDatas } from '../calendar.js';
 import { ACTIONS, executar } from './alex-actions.js';
+import { requireAlex, allowedAlex, isDemo } from '../alex-policy.js';
 import { aiEnabled, runToolLoop } from '../llm.js';
 import { brl, pct, norm, localDate, addDays, fmtDia, parseDia, parseValor, uid, now, round2 } from '../util.js';
 
@@ -197,6 +198,8 @@ function formatarCompras(c) {
 const AJUDA = 'Posso executar na loja, por exemplo:\n• "Acabou a rosa vermelha. Desative os produtos que usam essa flor."\n• "No dia 7 não teremos entregas."\n• "Ative o catálogo de data comemorativa do dia 10 ao dia 12."\n• "Atualize o estoque do Buquê Encanto para 15 unidades."\n• "Configure o frete da Vila Mariana para R$12."\n• "Dia 24 vamos abrir das 8h às 13h."\n• "Desfaça a última alteração."\nE também: "resumo do dia", "relatório da semana", "o que devo fazer?", "sugestão de compras".';
 
 async function responderInfo(tenantId, info, it = {}) {
+  const acao = ({resumo:'resumo',semanal:'relatorio',compras:'compras',compras_item:'compras',queda:'recomendacoes',comparacao:'relatorio',promocao:'consultar_sol',divulgacao:'recomendacoes',recomendacoes:'recomendacoes'})[info];
+  if(acao) await requireAlex(tenantId,acao,'consultar_catalogo','consultar_vendas');
   if (info === 'resumo') return (await resumoDiario(tenantId)).texto;
   if (info === 'semanal') return formatarSemanal(await relatorioSemanal(tenantId));
   if (info === 'compras') return formatarCompras(await sugestaoCompras(tenantId));
@@ -227,9 +230,9 @@ Regras:
 - Estimativas de compra não são quantidades exatas.
 Hoje é ${localDate()}. Permissões: ${JSON.stringify(cfg.permissoes)}. ${cfg.instrucoes || ''}`;
 
-function llmTools(tenantId, comando) {
+function llmTools(tenantId, comando, demo) {
   const typeOf = (t) => (t.includes('[]') ? ['array', 'null'] : t.startsWith('number') ? ['number', 'null'] : t.startsWith('boolean') ? ['boolean', 'null'] : ['string', 'null']);
-  const tools = Object.entries(ACTIONS).map(([name, a]) => {
+  const tools = (demo ? Object.entries(ACTIONS) : []).map(([name, a]) => {
     const props = Object.fromEntries(Object.entries({ ...a.params, ...(name === 'desativar_por_item' ? { confirmado: 'boolean' } : {}) }).map(([k, t]) => [k, { type: typeOf(t), ...(t.includes('[]') ? { items: { type: 'string' } } : {}), ...(t.startsWith('date') ? { description: 'YYYY-MM-DD' } : {}) }]));
     return { name, description: a.descricao, input_schema: { type: 'object', additionalProperties: false, required: Object.keys(props), properties: props },
       run: (input) => { const clean = Object.fromEntries(Object.entries(input).filter(([, v]) => v != null)); return executar(tenantId, name, clean, { comando, confirmado: !!input.confirmado }); } };
@@ -247,18 +250,21 @@ function llmTools(tenantId, comando) {
   tools.push(tool('compras_item', 'Quanto comprar de uma flor ou insumo, com consumo previsto, perda, estoque e limitações.', { item: { type: 'string' } }, ['item'], (i) => sugestaoCompras(tenantId).then((c) => comprasItem(tenantId, i.item, c).texto)));
   tools.push({ name: 'consultar_sol', description: 'Pergunta à Sol o impacto de um desconto em um produto.', input_schema: { type: 'object', additionalProperties: false, required: ['produto', 'desconto_pct'], properties: { produto: { type: 'string' }, desconto_pct: { type: 'number' } } },
     run: async ({ produto, desconto_pct }) => { const p = (await listProducts(tenantId)).find((x) => norm(x.nome).includes(norm(produto))); return p ? impactoDesconto(tenantId, { produto: p, descontoPct: desconto_pct }) : { erro: 'produto não encontrado' }; } });
-  return tools;
+  const permissoes = {resumo_do_dia:'resumo',relatorio_semanal:'relatorio',sugestao_compras:'compras',recomendacoes:'recomendacoes',diagnostico_queda:'recomendacoes',comparar_semanas:'relatorio',sugestoes_divulgacao:'recomendacoes',analise_promocao:'consultar_sol',compras_item:'compras',consultar_sol:'consultar_sol'};
+  return tools.map(t=>permissoes[t.name]?{...t,run:async input=>{await requireAlex(tenantId,permissoes[t.name],'consultar_catalogo','consultar_vendas');return t.run(input);}}:t);
 }
 
 export function conversar(tenantId, texto, opts = {}) { return serial(`${tenantId}:chat:alex`, () => conversarAgora(tenantId, texto, opts)); }
 async function conversarAgora(tenantId, texto, opts = {}) {
   if (!(await active(tenantId, 'alex'))) return { texto: 'O Alex não está contratado ou está pausado nesta loja.' };
+  await requireAlex(tenantId,'chat');
+  const demo=isDemo(await db().get('tenants',tenantId));
   const chat = await getChat(tenantId);
   chat.mensagens.push({ role: 'user', texto, em: now() });
   const resposta = await working(tenantId, 'alex', 'Atendendo um pedido do dono', async () => {
     if (aiEnabled()) {
       const history = chat.mensagens.slice(-16).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.texto }));
-      const r = await runToolLoop({ system: await LLM_SYSTEM(tenantId, await getConfig(tenantId, 'alex')), messages: history, tools: llmTools(tenantId, texto), effort: 'medium', trace: opts.trace });
+      const r = await runToolLoop({ system: (await LLM_SYSTEM(tenantId, await getConfig(tenantId, 'alex'))) + (demo ? '' : '\nEm lojas reais, alterações ainda não estão disponíveis. Nunca afirme que executou uma mudança.'), messages: history, tools: llmTools(tenantId, texto, demo), effort: 'medium', trace: opts.trace });
       return { texto: r.text || 'Não consegui concluir. Pode reformular?' };
     }
     const it = interpretar(tenantId, texto, chat.pendente);
@@ -280,9 +286,11 @@ async function conversarAgora(tenantId, texto, opts = {}) {
 // ======================= ROTINA =======================
 export async function rotina(tenantId, { enviarResumo = false } = {}) {
   if (!(await active(tenantId, 'alex'))) return null;
+  await requireAlex(tenantId,'recomendacoes','consultar_catalogo','consultar_vendas');
   return working(tenantId, 'alex', 'Analisando os números da loja', async () => {
     const recs = await registrarRecomendacoes(tenantId);
     await revisarRecomendacoes(tenantId);
+    if(!await allowedAlex(tenantId,'resumo','consultar_vendas')) return {recomendacoes:recs.length,resumo:null,enviar:false};
     const r = await resumoDiario(tenantId);
     await db().put('reports', { id: uid('rep_'), tenant_id: tenantId, agent: 'alex', tipo: 'resumo_diario', ...r, created_at: now() });
     log(tenantId, 'alex', `Resumo do dia pronto: ${r.ontem.pedidos} pedidos ontem, ${r.producao.hoje} para hoje, ${recs.length} recomendação(ões) em aberto`, { type: 'resumo', level: 'success' });

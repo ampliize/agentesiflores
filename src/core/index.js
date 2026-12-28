@@ -6,6 +6,7 @@ import { sincronizarCatalogo } from './importacao.js';
 import * as mari from './agents/mari.js';
 import * as caio from './agents/caio.js';
 import * as alex from './agents/alex.js';
+import { requireAlex } from './alex-policy.js';
 import { executarAutomacoes, registrarAutomacoes, enviarResumoDono } from './automacoes.js';
 import { sincronizar, processarFila } from './crm.js';
 import { importarAnalytics } from './agents/alex-analise.js';
@@ -49,6 +50,7 @@ export async function rotinas(tenantId, { forcar = false, agora = new Date() } =
     const cfg = (await getConfig(tenantId, 'alex')).resumo_diario || {};
     if (cfg.ativo !== false && cfg.whatsapp_dono) {
       await run('alex:resumo', 'alex', umaVezPorDia('alex:resumo', cfg.horario || '19:00'), async () => {
+        await requireAlex(tenantId,'resumo','consultar_vendas','notificacoes');
         const r = await alex.resumoDiario(tenantId);
         await enviarResumoDono(tenantId, r.texto, cfg.whatsapp_dono);
       });

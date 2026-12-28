@@ -17,6 +17,7 @@ import * as flora from './agents/flora.js';
 import * as mari from './agents/mari.js';
 import * as caio from './agents/caio.js';
 import { executar } from './agents/alex-actions.js';
+import { requireAlex, requireAlexWrite } from './alex-policy.js';
 import { aiEnabled, MODEL } from './llm.js';
 import { localDate, round2, now } from './util.js';
 import { rotinas } from './index.js';
@@ -101,6 +102,7 @@ async function aprovarTarefa(t, task) {
   let r = { texto: 'Concluída.' };
   if (task.acao && task.responsavel === 'caio') r = await caio.executarAprovado(t, task.acao.acao, task.acao.params);
   else if (task.acao && task.responsavel === 'alex') r = await executar(t, task.acao.acao, task.acao.params, { confirmado: true, comando: task.titulo });
+  if(r.negado || r.pergunta || (task.acao && task.responsavel==='alex' && !r.executado)) return r;
   await updateTask(task.id, { status: 'concluida', resultado: r.texto, executada_em: now() }, 'dono');
   return r;
 }
@@ -130,7 +132,7 @@ on('POST', '/tarefas/:id/recusar', async ({ t, p }) => { own(await getTask(p.id)
 on('GET', '/agentes/:a/config', ({ t, p }) => getConfig(t, agente(p.a)));
 on('PUT', '/agentes/:a/config', async ({ t, p, b }) => { const c = await saveConfig(t, agente(p.a), b); log(t, p.a, `Configuração de ${AGENTS[p.a].nome} atualizada pelo dono`, { type: 'config' }); return c; });
 on('POST', '/agentes/:a/contratar', async ({ t, p, b }) => { agente(p.a); const r = await setHired(t, p.a, b?.contratado !== false); log(t, p.a, `${AGENTS[p.a].nome} ${b?.contratado !== false ? 'contratado(a)' : 'removido(a) do plano'}`, { type: 'plano' }); return r; });
-on('GET', '/agentes/:a/chat', async ({ t, p }) => (await alex.getChat(t, agente(p.a))).mensagens);
+on('GET', '/agentes/:a/chat', async ({ t, p }) => { if(p.a==='alex') await requireAlex(t,'chat'); return (await alex.getChat(t, agente(p.a))).mensagens; });
 on('POST', '/agentes/:a/conversar', async ({ t, p, b }) => {
   const a = agente(p.a); if (!b?.texto) throw new HttpError(400, 'Escreva uma mensagem');
   if (a === 'alex') return alex.conversar(t, b.texto);
@@ -160,11 +162,11 @@ on('GET', '/loja/produtos', async ({ t }) => { const s = await getSettings(t); c
 on('GET', '/loja/insumos', ({ t }) => listInsumos(t));
 on('GET', '/loja/configuracoes', ({ t }) => getSettings(t));
 on('GET', '/loja/alteracoes', async ({ t }) => (await listChanges(t)).slice(0, 100).map(({ ops, ...c }) => ({ ...c, itens: ops.length })));
-on('POST', '/loja/alteracoes/:id/desfazer', ({ t, p }) => undoChange(t, p.id, 'dono'));
+on('POST', '/loja/alteracoes/:id/desfazer', async ({ t, p }) => { await requireAlexWrite(t); return undoChange(t, p.id, 'dono'); });
 on('POST', '/loja/acao', ({ t, b }) => executar(t, b.acao, b.params, { comando: 'painel', confirmado: true }));
-on('GET', '/alex/resumo', ({ t }) => alex.resumoDiario(t));
-on('GET', '/alex/semana', ({ t }) => alex.relatorioSemanal(t));
-on('GET', '/alex/compras', ({ t }) => alex.sugestaoCompras(t));
+on('GET', '/alex/resumo', async ({ t }) => { await requireAlex(t,'resumo','consultar_catalogo','consultar_vendas'); return alex.resumoDiario(t); });
+on('GET', '/alex/semana', async ({ t }) => { await requireAlex(t,'relatorio','consultar_catalogo','consultar_vendas'); return alex.relatorioSemanal(t); });
+on('GET', '/alex/compras', async ({ t }) => { await requireAlex(t,'compras','consultar_catalogo','consultar_vendas'); return alex.sugestaoCompras(t); });
 on('GET', '/alex/recomendacoes', async ({ t }) => { await alex.registrarRecomendacoes(t); return listTasks(t, { tipo: 'recomendacao' }); });
 
 // finanças (Sol)

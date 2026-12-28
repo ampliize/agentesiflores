@@ -4,6 +4,7 @@
 //   • registra histórico com opção de desfazer (applyChanges);
 //   • explica o que encontrou e o que executou.
 import { db } from '../store.js';
+import { requireAlexWrite } from '../alex-policy.js';
 import { getConfig } from '../team.js';
 import {
   listProducts, produtosComItem, acharProduto, getSettings, applyChanges, listChanges, undoChange, disponibilidade, getProduct,
@@ -245,6 +246,7 @@ export const ACTIONS = {
 };
 
 export async function executar(tenantId, acao, params, ctx = {}) {
+  await requireAlexWrite(tenantId);
   const a = ACTIONS[acao];
   if (!a) throw new Error(`Ação desconhecida: ${acao}`);
   return a.run(tenantId, params || {}, ctx);
